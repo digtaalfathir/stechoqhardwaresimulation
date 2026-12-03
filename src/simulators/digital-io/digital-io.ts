@@ -1,6 +1,6 @@
 import { Simulator } from '../core/simulator';
-import type { ActionDef, ConfigField, SimulatorMeta, StateRow, Tone, TransportFrame } from '../core/types';
-import { modbusWrite, mqttPublish } from '../core/wire';
+import type { ActionDef, ConfigField, Sender, SimulatorMeta, StateRow, Tone, TransportFrame } from '../core/types';
+import { getJson, modbusWrite, mqttPublish, postJson } from '../core/wire';
 
 export type ChannelKind = 'DI' | 'DO';
 
@@ -22,6 +22,34 @@ interface DioState {
   /** The last Modbus frame and the transaction id it used. */
   adu: ModbusAdu | null;
   tid: number;
+  bridge: 'unknown' | 'up' | 'down';
+  bridgeError: string;
+  bridgeId: string;
+  bridgeSeq: number;
+}
+
+interface BridgeEvent {
+  seq: number;
+  at: string;
+  source: string;
+  protocol?: string;
+  op?: string;
+  summary?: string;
+  channel?: string;
+  value?: number;
+  payload?: Record<string, unknown>;
+  frame?: TransportFrame;
+}
+
+interface BridgeSnapshot {
+  instanceId: string;
+  deviceId: string;
+  channels: number;
+  inputs: boolean[];
+  outputs: boolean[];
+  seq: number;
+  events: BridgeEvent[];
+  clients: { modbus: number; mqtt: number };
 }
 
 /** The Modbus unit id the module answers to. */
@@ -52,12 +80,12 @@ export function modbusAdu(tid: number, pdu: number[]): number[] {
 export class DigitalIoSimulator extends Simulator<DioState> {
   readonly meta: SimulatorMeta = {
     id: 'digital-io',
-    name: 'Digital I/O Controller',
+    name: 'IoT Node (Digital I/O Controller)',
     category: 'Industrial Tools',
     icon: 'io',
     tagline: 'An ESP32 + W5500 I/O box with field sensors and actuators wired to it, its Modbus map and every frame.',
     description:
-      'Simulates a discrete I/O module: toggle any input or output and watch the change notification your backend receives. The same model covers an ESP32 board, a W5500 module or a Modbus TCP coupler — only the transport differs. On REST the change is really posted to your endpoint and the response is shown; Modbus and MQTT frames are generated, because a browser cannot open those sockets.',
+      'Simulates a discrete I/O module. A local bridge exposes the same input/output image over REST, Modbus TCP and an embedded MQTT broker; the workspace also shows real Modbus and MQTT client activity.',
     protocols: ['Modbus TCP', 'REST', 'MQTT'],
   };
 
@@ -66,10 +94,18 @@ export class DigitalIoSimulator extends Simulator<DioState> {
     { key: 'channels', label: 'Channel Count', type: 'select', default: '8', options: ['4', '8', '16'], hint: 'Inputs and outputs per block' },
     { key: 'transport', label: 'Transport', type: 'select', default: 'Modbus TCP', options: ['Modbus TCP', 'REST', 'MQTT'] },
     {
+      key: 'bridgeUrl',
+      label: 'Local Bridge URL',
+      type: 'text',
+      default: 'http://127.0.0.1:8202',
+      mono: true,
+      hint: 'Start it with npm run dio-bridge',
+    },
+    {
       key: 'ip',
       label: 'IP Address',
       type: 'text',
-      default: '192.168.1.60',
+      default: '127.0.0.1',
       mono: true,
       visibleWhen: { key: 'transport', equals: 'Modbus TCP' },
     },
@@ -77,7 +113,7 @@ export class DigitalIoSimulator extends Simulator<DioState> {
       key: 'port',
       label: 'Port',
       type: 'number',
-      default: 502,
+      default: 1502,
       min: 1,
       max: 65535,
       step: 1,
@@ -87,19 +123,19 @@ export class DigitalIoSimulator extends Simulator<DioState> {
       key: 'endpoint',
       label: 'REST Endpoint',
       type: 'text',
-      default: 'http://localhost:3000/api/io/state',
+      default: 'http://127.0.0.1:8202/api/io/events?source=workspace',
       mono: true,
       visibleWhen: { key: 'transport', equals: 'REST' },
       hint: 'Each change is really posted here',
     },
     {
       key: 'topic',
-      label: 'MQTT Topic',
+      label: 'MQTT Topic Prefix',
       type: 'text',
-      default: 'factory/line1/io/DIO-01',
+      default: 'stechoq/dio/DIO-01',
       mono: true,
       visibleWhen: { key: 'transport', equals: 'MQTT' },
-      hint: 'Frame is generated, not published',
+      hint: 'The bridge adds /state, /events, /inputs/set and /outputs/set',
     },
   ];
 
@@ -120,6 +156,10 @@ export class DigitalIoSimulator extends Simulator<DioState> {
       at: { DI: Array(n).fill(null), DO: Array(n).fill(null) },
       adu: null,
       tid: 0,
+      bridge: 'unknown',
+      bridgeError: '',
+      bridgeId: '',
+      bridgeSeq: 0,
     };
   }
 
@@ -140,6 +180,117 @@ export class DigitalIoSimulator extends Simulator<DioState> {
       hits: { DI: fit(st.hits.DI, 0), DO: fit(st.hits.DO, 0) },
       at: { DI: fit(st.at.DI, null), DO: fit(st.at.DO, null) },
     };
+    if (this.bridgeSyncActive) void this.configureBridge();
+  }
+
+  reset() {
+    const previous = this.state;
+    const restartBridgeSync = this.bridgeSyncActive;
+    super.reset();
+    this.bridgePoller = null;
+    this.bridgeSyncActive = false;
+    this.setState({
+      bridge: previous.bridge,
+      bridgeError: previous.bridgeError,
+      bridgeId: previous.bridgeId,
+      bridgeSeq: previous.bridgeSeq,
+    });
+    if (restartBridgeSync) {
+      void this.updateBridge({ inputs: '0x0000', outputs: '0x0000' }).finally(() => this.startBridgeSync());
+    }
+  }
+
+  private bridgePoller: ReturnType<typeof setInterval> | null = null;
+  private bridgePolling = false;
+  private bridgeSyncActive = false;
+  private bridgeSender: Sender = (url, body) => postJson(url, body, 1500);
+
+  private bridgeBase(): string {
+    return this.cfg('bridgeUrl').replace(/\/+$/, '');
+  }
+
+  startBridgeSync() {
+    if (this.bridgeSyncActive) return;
+    this.bridgeSyncActive = true;
+    this.bridgePoller = this.every(500, () => void this.pollBridge());
+    void this.configureBridge().then(() => this.pollBridge());
+  }
+
+  stopBridgeSync() {
+    this.bridgeSyncActive = false;
+    this.stop(this.bridgePoller);
+    this.bridgePoller = null;
+  }
+
+  private async configureBridge() {
+    const result = await this.bridgeSender(`${this.bridgeBase()}/api/io/config`, {
+      deviceId: this.cfg('deviceId'),
+      channels: this.channelCount(),
+      mqttTopic: this.cfg('topic'),
+    });
+    if (!result.ok) {
+      this.setState({ bridge: 'down', bridgeError: result.error ?? `${result.status} ${result.statusText}`.trim() });
+      return;
+    }
+    this.setState({ bridge: 'up', bridgeError: '' });
+  }
+
+  private async pollBridge() {
+    if (!this.bridgeSyncActive || this.bridgePolling) return;
+    this.bridgePolling = true;
+    try {
+      const base = this.bridgeBase();
+      const result = await getJson<BridgeSnapshot>(`${base}/api/io/state?since=${this.state.bridgeSeq}`, 1500);
+      if (!result.ok || !result.data) {
+        const message = result.error ?? `${result.status} ${result.statusText}`.trim();
+        if (this.state.bridge !== 'down' || this.state.bridgeError !== message) {
+          this.setState({ bridge: 'down', bridgeError: message });
+        }
+        return;
+      }
+
+      const data = result.data;
+      if (this.state.bridgeId && this.state.bridgeId !== data.instanceId) {
+        this.setState({
+          bridge: 'up',
+          bridgeError: '',
+          bridgeId: data.instanceId,
+          bridgeSeq: 0,
+          inputs: data.inputs,
+          outputs: data.outputs,
+        });
+        return;
+      }
+      const previousSeq = this.state.bridgeSeq;
+      const patch: Partial<DioState> = { bridge: 'up', bridgeError: '', bridgeId: data.instanceId };
+      if (data.channels === this.channelCount() && data.inputs.length === this.state.inputs.length && data.outputs.length === this.state.outputs.length) {
+        if (data.inputs.some((value, i) => value !== this.state.inputs[i])) {
+          const moved = data.inputs.flatMap((value, i) => (value !== this.state.inputs[i] ? [i] : []));
+          patch.inputs = data.inputs;
+          this.mark('DI', moved);
+        }
+        if (data.outputs.some((value, i) => value !== this.state.outputs[i])) {
+          const moved = data.outputs.flatMap((value, i) => (value !== this.state.outputs[i] ? [i] : []));
+          patch.outputs = data.outputs;
+          this.mark('DO', moved);
+        }
+      }
+      const nextSeq = Math.max(this.state.bridgeSeq, data.seq);
+      if (nextSeq !== this.state.bridgeSeq) patch.bridgeSeq = nextSeq;
+      if (this.state.bridge !== 'up' || this.state.bridgeError || Object.keys(patch).length > 2) this.setState(patch);
+
+      for (const event of data.events ?? []) {
+        if (event.seq <= previousSeq || event.source === 'workspace') continue;
+        const protocol = event.protocol ?? 'REST';
+        this.emit(`REMOTE_${protocol.replace(/[^A-Z0-9]+/gi, '_').toUpperCase()}`, event.payload ?? {}, {
+          tone: 'active',
+          summary: event.summary ?? `${protocol} activity`,
+          transport: event.frame,
+        });
+      }
+    } finally {
+      this.bridgePolling = false;
+    }
   }
 
   /** Count the change on each channel that moved and stamp it. */
@@ -241,11 +392,7 @@ export class DigitalIoSimulator extends Simulator<DioState> {
     return this.cfg('transport') === 'REST';
   }
 
-  /**
-   * On REST the change is a real request, so the outcome comes from the server.
-   * The other transports need a socket a browser does not have, so their frames
-   * are generated and the event says what would have gone out.
-   */
+  /** REST reports to its endpoint; the local bridge carries the shared live state for every transport. */
   private report(
     name: string,
     payload: Record<string, unknown>,
@@ -261,9 +408,23 @@ export class DigitalIoSimulator extends Simulator<DioState> {
         events: { ok: name, fail: 'IO_SEND_FAILED' },
         coalesce: false,
       });
+      if (this.bridgeSyncActive && !this.cfg('endpoint').startsWith(`${this.bridgeBase()}/api/io/events`)) {
+        void this.updateBridge(payload);
+      }
       return;
     }
+    if (this.bridgeSyncActive) void this.updateBridge(payload);
     this.emit(name, payload, { tone, summary, transport: this.frame(payload, modbus) });
+  }
+
+  private async updateBridge(payload: Record<string, unknown>) {
+    const result = await this.bridgeSender(`${this.bridgeBase()}/api/io/events?source=workspace`, payload);
+    if (!result.ok) {
+      this.emit('BRIDGE_SYNC_FAILED', { url: `${this.bridgeBase()}/api/io/events`, error: result.error ?? result.message }, {
+        tone: 'error',
+        summary: `Local I/O bridge did not accept the state change: ${result.error ?? result.statusText}`,
+      });
+    }
   }
 
   /** The frame a non-REST transport would have put on the wire. */
@@ -271,7 +432,7 @@ export class DigitalIoSimulator extends Simulator<DioState> {
     payload: Record<string, unknown>,
     modbus: { fn: string; address: number; value: number },
   ): TransportFrame {
-    if (this.cfg('transport') === 'MQTT') return mqttPublish(this.cfg('topic'), payload);
+    if (this.cfg('transport') === 'MQTT') return mqttPublish(`${this.cfg('topic').replace(/\/+$/, '')}/events`, payload);
     return modbusWrite(this.cfg('ip'), this.num('port'), modbus.fn, modbus.address, modbus.value);
   }
 
@@ -338,10 +499,17 @@ export class DigitalIoSimulator extends Simulator<DioState> {
   }
 
   stateRows(): StateRow[] {
+    const s = this.state;
     const on = (arr: boolean[]) => arr.filter(Boolean).length;
     return [
       { label: 'Status', value: this.status, tone: this.status === 'CONNECTED' ? 'ok' : this.status === 'ERROR' ? 'error' : 'neutral' },
       { label: 'Device ID', value: this.cfg('deviceId'), mono: true },
+      {
+        label: 'Local Bridge',
+        value: s.bridge === 'up' ? `${this.bridgeBase()} · Modbus ${this.cfg('ip')}:${this.num('port')} · MQTT broker active` : s.bridge === 'down' ? `NOT REACHABLE · ${s.bridgeError}` : 'CHECKING…',
+        tone: s.bridge === 'up' ? 'ok' : s.bridge === 'down' ? 'error' : 'neutral',
+        mono: true,
+      },
       { label: 'Channels', value: `${this.channelCount()} DI / ${this.channelCount()} DO`, mono: true },
       { label: 'Inputs ON', value: `${on(this.state.inputs)} / ${this.state.inputs.length}`, mono: true },
       { label: 'Outputs ON', value: `${on(this.state.outputs)} / ${this.state.outputs.length}`, mono: true },
@@ -357,8 +525,14 @@ export class DigitalIoSimulator extends Simulator<DioState> {
       },
       {
         label: 'Reporting',
-        value: this.restMode() ? 'REALLY SENT' : 'FRAME GENERATED',
-        tone: this.restMode() ? 'ok' : 'neutral',
+        value: this.restMode()
+          ? 'HTTP REQUEST SENT'
+          : s.bridge === 'up'
+            ? this.cfg('transport') === 'MQTT'
+              ? 'PUBLISHED BY LOCAL BROKER'
+              : 'SERVED BY LOCAL BRIDGE'
+            : 'LOCAL BRIDGE REQUIRED',
+        tone: this.restMode() || s.bridge === 'up' ? 'ok' : 'warn',
       },
     ];
   }

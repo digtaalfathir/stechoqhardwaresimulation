@@ -126,7 +126,7 @@ export function DocsPage() {
                 <p>
                   {t(
                     'docs.lane.generated',
-                    'The nutrunner’s Open Protocol telegrams and the Modbus TCP and MQTT frames are built byte-accurate and decoded on screen, because a browser cannot open those sockets. Check your parser against them byte for byte.',
+                    'The nutrunner’s Open Protocol telegrams and raw TCP frames are generated for inspection. Digital I/O instead uses a local bridge that accepts real Modbus TCP and MQTT clients.',
                   )}
                 </p>
               </div>

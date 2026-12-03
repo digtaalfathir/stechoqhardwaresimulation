@@ -8,34 +8,35 @@ dependencies at all.
 
 ## Commands
 
-| Command         | What it does                                            |
-| --------------- | ------------------------------------------------------- |
-| `npm run dev`   | Dev server with HMR                                     |
-| `npm run build` | Typecheck, then build to `dist/`                        |
-| `npm run check` | Headless self-check of the simulation engine            |
-| `npm run preview` | Serve the production build locally                     |
+| Command                | What it does                                 |
+| ---------------------- | -------------------------------------------- |
+| `npm run dev`        | Dev server with HMR                          |
+| `npm run dio-bridge` | Local REST, Modbus TCP and MQTT I/O server   |
+| `npm run build`      | Typecheck, then build to `dist/`           |
+| `npm run check`      | Headless self-check of the simulation engine |
+| `npm run preview`    | Serve the production build locally           |
 
-Requires Node 18+ (developed on Node 20).
+Requires Node 20+ (developed on Node 20).
 
 ## Deploying to Cloudflare Pages
 
-| Setting            | Value           |
-| ------------------ | --------------- |
-| Build command      | `npm run build` |
-| Build output       | `dist`          |
-| Node version       | `20`            |
+| Setting       | Value             |
+| ------------- | ----------------- |
+| Build command | `npm run build` |
+| Build output  | `dist`          |
+| Node version  | `20`            |
 
 Routing is hash-based (`/#/simulators/rfid-handheld`), so no SPA rewrite rules or `_redirects` file
 are needed and deep links survive a hard refresh. There is no backend: the app is static files.
 
 ## Live simulators
 
-| Device                      | Id              | Transport                            |
-| --------------------------- | --------------- | ------------------------------------ |
-| RFID Handheld Scanner       | `rfid-handheld` | REST — really sent                   |
-| RFID Reader (fixed gate)    | `rfid-reader`   | REST — really sent                   |
-| Nutrunner / Tightening Tool | `nutrunner`     | Open Protocol — telegrams generated  |
-| Digital I/O Controller      | `digital-io`    | REST — really sent · Modbus / MQTT — generated |
+| Device                      | Id                | Transport                                         |
+| --------------------------- | ----------------- | ------------------------------------------------- |
+| RFID Handheld Scanner       | `rfid-handheld` | REST — really sent                               |
+| RFID Reader (fixed gate)    | `rfid-reader`   | REST — really sent                               |
+| Nutrunner / Tightening Tool | `nutrunner`     | Open Protocol — telegrams generated              |
+| IoT Node (Digital I/O Controller) | `digital-io` | REST, Modbus TCP and MQTT — local bridge         |
 | PLC (MC Protocol)           | `plc`           | MC Protocol 3E — really served, via local bridge |
 
 Everything that speaks REST — both RFID readers, and the I/O block when its transport is REST —
@@ -110,8 +111,30 @@ buttons only while held); 4, 8 or 16 channels redraw the box and the field. Besi
 image** shows both Modbus bit tables with their words, and the last frame byte for byte — the FC02
 reply, the FC05 write or the FC15 write — split into MBAP header and PDU. Under it, one table per
 direction with addresses, a comment per channel (kept in this browser), change counts and times.
-REST is really sent; Modbus and MQTT frames are generated. The box is in
-[src/components/dio/](src/components/dio/).
+The local bridge is started separately from the Vite app:
+
+```powershell
+npm run dio-bridge
+```
+
+In another terminal, run `npm run dev` and open the Digital I/O workspace. The bridge binds to
+`127.0.0.1` and shares one I/O image between all three protocols:
+
+The workspace includes a connection guide with client settings and examples for REST, Modbus TCP,
+and MQTT. Select a protocol tab to show the matching instructions.
+
+| Protocol   | Local connection                       | Usage                                                                                                                                                                                             |
+| ---------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| REST       | `http://127.0.0.1:8202/api/io/state` | `GET` the current state; `POST` `{ "channel": "DI01", "value": 1 }` to `/api/io/inputs`, or the equivalent `DO01` command to `/api/io/outputs`.                                       |
+| Modbus TCP | `127.0.0.1:1502`, Unit ID `1`      | FC02 reads DIs; FC01 reads DO coils; FC05 / FC15 write DO coils. Wire addresses are zero-based (`DI01` / `DO01` = offset `0`); the UI's 10001 / 00001 labels are human-readable references. |
+| MQTT       | `127.0.0.1:1883`                     | Subscribe to `stechoq/dio/DIO-01/state` and `/events`; publish `{ "channel": "DI01", "value": 1 }` to `/inputs/set`, or a DO command to `/outputs/set`.                                 |
+
+MQTT state is retained. The embedded broker has no authentication and is intentionally bound to
+loopback for local development; do not expose these ports to a network. The workspace polls the
+bridge and displays actual Modbus requests and MQTT commands from local clients. REST is available
+both for the workspace's change notifications and for clients reading or setting channels. The box
+is in [src/components/dio/](src/components/dio/), and the bridge is
+[public/digital-io-bridge.mjs](public/digital-io-bridge.mjs).
 
 The PLC is the one device a browser cannot be on its own: an acquisition program *connects to* a
 PLC, and a page can neither accept a TCP connection nor start a program on the visitor's machine. So
@@ -119,10 +142,10 @@ the socket half is [public/mc-plc.mjs](public/mc-plc.mjs) — one file, no depen
 the site itself** at `/mc-plc.mjs` — and the workspace shows the command that downloads and runs it,
 with a tab per terminal (picked from the visitor's OS):
 
-| Terminal                  | Command                                                    |
-| ------------------------- | ---------------------------------------------------------- |
+| Terminal                   | Command                                                                   |
+| -------------------------- | ------------------------------------------------------------------------- |
 | Linux / macOS, Windows CMD | `curl -fsSL https://<site>/mc-plc.mjs -o mc-plc.mjs && node mc-plc.mjs` |
-| Windows PowerShell        | `irm https://<site>/mc-plc.mjs -OutFile mc-plc.mjs; node mc-plc.mjs`    |
+| Windows PowerShell         | `irm https://<site>/mc-plc.mjs -OutFile mc-plc.mjs; node mc-plc.mjs`    |
 
 The download is the shell's job, not Node's — `fetch` only exists from Node 18, while the bridge runs
 on Node 14+. CMD can share the Linux line because `curl` ships with Windows 10+; PowerShell aliases
@@ -234,5 +257,6 @@ Devices that need a new protocol view add a builder returning a `TransportFrame`
 
 ## Dependencies
 
-React, Vite, TypeScript, esbuild. No router, no state library, no UI kit, no icon package — hash
-routing, `useSyncExternalStore`, hand-written CSS and inline SVG cover it.
+React, Vite, TypeScript, esbuild and Aedes for the embedded MQTT broker. No router, no state library,
+no UI kit, no icon package — hash routing, `useSyncExternalStore`, hand-written CSS and inline SVG
+cover it.

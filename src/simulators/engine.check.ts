@@ -923,6 +923,7 @@ async function main() {
   dio.applyConfig({ transport: 'MQTT' });
   dio.toggle('DI', 0);
   assert(dio.events[0].transport?.protocol === 'MQTT', 'the transport setting selects the frame builder');
+  assert(dio.events[0].transport?.summary.includes('stechoq/dio/DIO-01/events'), 'MQTT event frame uses the configured topic prefix');
   assert(dio.transmission.sent === 0, 'MQTT is generated too');
 
   // --- digital i/o over REST really sends ---

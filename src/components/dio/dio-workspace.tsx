@@ -13,7 +13,7 @@ import './dio.css';
 /**
  * The digital I/O workspace: the ESP32 + W5500 box with its field devices
  * beside the Modbus process image and the last frame taken apart, then a
- * table per direction. Modbus and MQTT frames are generated; REST is sent.
+ * table per direction. The local bridge serves Modbus TCP and MQTT; REST is sent.
  */
 export function DigitalIoWorkspace({ sim }: { sim: DigitalIoSimulator }) {
   useSimulator(sim);
@@ -23,11 +23,14 @@ export function DigitalIoWorkspace({ sim }: { sim: DigitalIoSimulator }) {
   // The box is powered as soon as it is opened.
   useEffect(() => {
     if (sim.status === 'OFFLINE') sim.applyConfig({});
+    sim.startBridgeSync();
+    return () => sim.stopBridgeSync();
   }, [sim]);
 
   return (
     <>
       <StatusBar sim={sim} />
+      <ConnectionGuide sim={sim} />
       <div className="dio-top">
         <DioScene sim={sim} />
         <ProcessImage sim={sim} />
@@ -60,11 +63,101 @@ export function DigitalIoWorkspace({ sim }: { sim: DigitalIoSimulator }) {
   );
 }
 
+function ConnectionGuide({ sim }: { sim: DigitalIoSimulator }) {
+  const t = useT();
+  const transport = sim.cfg('transport');
+  const base = sim.cfg('bridgeUrl').replace(/\/+$/, '');
+  const topic = sim.cfg('topic').replace(/\/+$/, '');
+  const protocols = ['REST', 'Modbus TCP', 'MQTT'] as const;
+
+  return (
+    <section className="panel dio-guide">
+      <div className="panel-head">
+        <span className="panel-title">{t('dio.guide.title', 'Connection guide')}</span>
+        <span className="muted">{t('dio.guide.caption', 'Choose a protocol to see how to connect an external client.')}</span>
+      </div>
+      <nav className="dio-guide-tabs" aria-label={t('dio.guide.protocols', 'Connection protocols')}>
+        {protocols.map((protocol) => (
+          <button
+            type="button"
+            key={protocol}
+            className="dio-guide-tab"
+            aria-pressed={transport === protocol}
+            onClick={() => sim.applyConfig({ transport: protocol })}
+          >
+            {protocol}
+          </button>
+        ))}
+      </nav>
+      {transport === 'REST' ? (
+        <div className="dio-guide-body">
+          <div>
+            <h3>{t('dio.guide.rest.title', 'Try REST from PowerShell')}</h3>
+            <p>{t('dio.guide.rest.note', 'Use the local HTTP bridge to read the shared state or write a channel.')}</p>
+            <pre className="dio-guide-code">{`# Read the current I/O state
+Invoke-RestMethod -Uri "${base}/api/io/state"
+
+# Turn DO01 on
+Invoke-RestMethod -Method Post -Uri "${base}/api/io/outputs" -ContentType "application/json" -Body '{"channel":"DO01","value":1}'`}</pre>
+          </div>
+          <div>
+            <h3>{t('dio.guide.rest.inputs', 'Set an input')}</h3>
+            <p>{t('dio.guide.rest.input.note', 'Use the inputs endpoint and a DI channel to simulate a sensor change.')}</p>
+            <pre className="dio-guide-code">{`Invoke-RestMethod -Method Post -Uri "${base}/api/io/inputs" -ContentType "application/json" -Body '{"channel":"DI01","value":1}'`}</pre>
+          </div>
+        </div>
+      ) : transport === 'Modbus TCP' ? (
+        <div className="dio-guide-body">
+          <div>
+            <h3>{t('dio.guide.modbus.title', 'Connect a Modbus client')}</h3>
+            <p>{t('dio.guide.modbus.note', 'Use a Modbus TCP client such as QModMaster or Modbus Poll. Set these connection values:')}</p>
+            <pre className="dio-guide-code">{`Mode:     Modbus TCP
+Host:     ${sim.cfg('ip')}
+Port:     ${sim.num('port')}
+Unit ID:  1`}</pre>
+          </div>
+          <div>
+            <h3>{t('dio.guide.modbus.map', 'Function codes and addresses')}</h3>
+            <ul>
+              <li>{t('dio.guide.modbus.fc02', 'FC02 reads DI; start address 0 = DI01.')}</li>
+              <li>{t('dio.guide.modbus.fc01', 'FC01 reads DO; start address 0 = DO01.')}</li>
+              <li>{t('dio.guide.modbus.fc05', 'FC05 / FC15 write DO coils; address 0 = DO01.')}</li>
+            </ul>
+            <p className="dio-guide-warning">{t('dio.guide.modbus.warning', 'Do not open this address in a browser: Modbus TCP is binary, not HTTP.')}</p>
+          </div>
+        </div>
+      ) : (
+        <div className="dio-guide-body">
+          <div>
+            <h3>{t('dio.guide.mqtt.title', 'Connect an MQTT client')}</h3>
+            <p>{t('dio.guide.mqtt.note', 'In MQTT Explorer, create an MQTT/TCP connection with no TLS and no username or password.')}</p>
+            <pre className="dio-guide-code">{`Host: 127.0.0.1
+Port: 1883
+Authentication: none
+Subscribe: ${topic}/#`}</pre>
+          </div>
+          <div>
+            <h3>{t('dio.guide.mqtt.publish', 'Publish a command')}</h3>
+            <pre className="dio-guide-code">{`Topic: ${topic}/outputs/set
+Payload: {"channel":"DO01","value":1}
+
+Topic: ${topic}/inputs/set
+Payload: {"channel":"DI01","value":1}`}</pre>
+            <p>{t('dio.guide.mqtt.state', 'Watch /state for the retained I/O state and /events for changes.')}</p>
+          </div>
+          <p className="dio-guide-warning">{t('dio.guide.mqtt.warning', 'This broker has no authentication and is for localhost only. Do not expose it to your LAN or the internet.')}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function StatusBar({ sim }: { sim: DigitalIoSimulator }) {
   const t = useT();
   const [settings, setSettings] = useState(false);
   const transport = sim.cfg('transport');
   const online = sim.status !== 'OFFLINE';
+  const bridge = sim.state.bridge;
   const field = (key: string) => sim.configFields.find((f) => f.key === key)?.options ?? [];
   return (
     <>
@@ -100,8 +193,15 @@ function StatusBar({ sim }: { sim: DigitalIoSimulator }) {
           </select>
         </label>
         <span className="spacer" />
-        <span className={`chip${sim.restMode() ? ' t-ok' : ''}`}>
-          {sim.restMode() ? t('dio.sent', 'changes really sent') : t('dio.generated', 'frames generated, not sent')}
+        <span
+          className={`chip${bridge === 'up' ? ' t-ok' : bridge === 'down' ? ' t-error' : ''}`}
+          title={bridge === 'down' ? sim.state.bridgeError : undefined}
+        >
+          {bridge === 'up'
+            ? t('dio.bridge.ready', 'Local REST · Modbus · MQTT bridge ready')
+            : bridge === 'down'
+              ? t('dio.bridge.down', 'Bridge offline · run npm run dio-bridge')
+              : t('dio.bridge.checking', 'Checking local bridge…')}
         </span>
         <button type="button" className="btn btn-sm" aria-expanded={settings} onClick={() => setSettings((v) => !v)}>
           ⚙ {t('dio.settings', 'Settings')}
