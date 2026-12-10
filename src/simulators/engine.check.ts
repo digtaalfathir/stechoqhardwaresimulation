@@ -11,6 +11,21 @@ import { LOAD_SIZE, RfidReaderSimulator } from './rfid/rfid-reader';
 import { NutrunnerSimulator } from './nutrunner/nutrunner';
 import { DigitalIoSimulator, packBits } from './digital-io/digital-io';
 import { McPlcSimulator, parseRegister } from './plc/mc-plc';
+import { IotNodeSimulator, memoryStore, type SendRequest, type SendResult } from './iot-node/iot-node';
+import {
+  T as FW,
+  backoffSequence,
+  buildPayload,
+  epochToIso8601,
+  evalOutput,
+  loadConfig,
+  parseAck,
+  parseRules,
+  resolveSeq,
+  tenths,
+  voltageToPwm,
+  activeInterface,
+} from './iot-node/firmware';
 import { httpPost, randomEpc, withResponse } from './core/wire';
 import { MID_0061_FIELDS, NUL, describe, telegram, numField } from './nutrunner/open-protocol';
 import type { TransportResponse } from './core/types';
@@ -68,10 +83,10 @@ function offline(sim: RfidHandheldSimulator, fetchMaster: () => Promise<MasterFe
 
 async function main() {
   // --- registry contract ---
-  assert(simulators.length === 5, 'registry exposes the live devices');
+  assert(simulators.length === 6, 'registry exposes the live devices');
   assert(
-    simulators.map((s) => s.meta.id).join(',') === 'rfid-handheld,rfid-reader,nutrunner,digital-io,plc',
-    'the live devices are the two readers, the nutrunner, the I/O block and the PLC',
+    simulators.map((s) => s.meta.id).join(',') === 'rfid-handheld,rfid-reader,nutrunner,digital-io,iot-node,plc',
+    'the live devices are the two readers, the nutrunner, the remote I/O, the IoT Node and the PLC',
   );
   assert(
     !plannedSimulators.some((p) => p.id === 'digital-io' || p.id === 'plc'),
@@ -1054,6 +1069,196 @@ async function main() {
   assert(httpPost('/relative/path', {}).detail.includes('POST /relative/path'), 'a bare path is still framed');
   assert(/^E2806894[0-9A-F]{16}$/.test(randomEpc()), 'generated EPCs are 24 hex characters');
 
+
+  // --- iot node: firmware functions ---
+  const example = buildPayload({
+    epoch: Date.UTC(2026, 11, 10, 8, 15, 30) / 1000,
+    temp10: tenths(29.5),
+    hum10: tenths(61.2),
+    digMask: 0b1,
+    digWidth: 11,
+    an: [0, 0, 0, 0],
+    qMask: 0b1,
+    seq: 1024,
+  });
+  assert(
+    example ===
+      '{"timestamp":"2026-12-10T08:15:30Z","env":{"temp":29.5,"hum":61.2},"dig_in":[1,0,0,0,0,0,0,0,0,0,0],"an_in":[0,0,0,0],"q":[1,0,0,0],"seq":1024}',
+    `the telemetry line is byte-identical to the firmware's (got ${example})`,
+  );
+  assert(epochToIso8601(951782400) === '2000-02-29T00:00:00Z' && epochToIso8601(946684800) === '2000-01-01T00:00:00Z', 'epochToISO8601 handles leap days');
+  assert(tenths(2.3) === 23 && tenths(29.56) === 295 && tenths(-12.34) === -123, 'tenths truncate in float32 like (int16_t)(v * 10.0f)');
+  assert(buildPayload({ epoch: 0, temp10: 0, hum10: 0, digMask: 0b1 << 18, digWidth: 19, an: [1, 2, 3, 4], qMask: 0b1010, seq: 7 }).includes('"dig_in":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],"an_in":[1,2,3,4],"q":[0,1,0,1]'), 'dig_in has 19 entries with the expansion');
+
+  const rules = parseRules(['Q1:OR:I1,I2', 'Q2:AND:I3,I4', 'Q3:NOT:I5,I6', 'Q4:OFF:I1']);
+  const bit = (...ins: number[]) => ins.reduce((m, i) => m | (1 << (i - 1)), 0);
+  const truth: [number, number, number][] = [
+    [0, 0, 0], [bit(1), 0, 1], [bit(2), 0, 1], [bit(1, 2), 0, 1],
+    [bit(3), 1, 0], [bit(4), 1, 0], [bit(3, 4), 1, 1],
+    [0, 2, 1], [bit(5), 2, 0], [bit(6), 2, 1], [bit(5, 6), 2, 0],
+    [bit(1, 2, 3, 4, 5, 6), 3, 0],
+  ];
+  for (const [mask, q, want] of truth) assert(evalOutput(rules[q], mask) === want, `rule Q${q + 1} on mask ${mask.toString(2)} gives ${want}`);
+  assert(parseRules(['Q1:OR:'])[0].logic === 'OR' && evalOutput(parseRules(['Q1:OR:'])[0], 0x7ffff) === 0, 'an empty input list is 0');
+  assert(parseRules(['Q1:or:I1'])[0].logic === 'OFF', 'logic is case-sensitive: "or" is OFF');
+  assert(parseRules(['Q2:OR:I1', 'Q2:AND:I2,I3'])[1].logic === 'AND', 'a later rule for the same output wins');
+  assert(parseRules(['Q5:OR:I1', 'q1:OR:I1']).every((r) => r.logic === 'OFF'), 'Q5 and a lower-case q are ignored');
+  assert(parseRules(['Q1:OR:I0,I20,I19,I3'])[0].inputs.join() === '19,3', 'inputs outside 1..19 are dropped');
+
+  assert(voltageToPwm(0) === 0 && voltageToPwm(0.015) === 0, 'analog: at or below 15 mV is 0');
+  assert(voltageToPwm(1.65) === 127, `analog: 1.65 V is 127 (got ${voltageToPwm(1.65)})`);
+  assert(voltageToPwm(3.3) === 255 && voltageToPwm(4.0) === 255, 'analog: 3.3 V and above is 255');
+
+  const server = JSON.stringify({ ack_seq: 42, status: 'ok', duplicate: false });
+  assert(parseAck(server, 42), 'the practice server ACK is accepted');
+  assert(!parseAck(server, 41), 'an ACK for another seq is not');
+  assert(!parseAck('{ "ack_seq":42,"status":"ok"}', 42), 'a space before ack_seq breaks the firmware parser');
+  assert(!parseAck('{"status":"ok","ack_seq":42}', 42), 'status before ack_seq is not an ACK');
+  assert(!parseAck('{"ack_seq":42,"status":"okay"}', 42) && !parseAck('{"ack_seq":42,"status":"error"}', 42), 'only status "ok" counts');
+
+  const cfgDefaults = loadConfig('{}').config;
+  assert(
+    cfgDefaults.boxID === 0 && cfgDefaults.mode === 'wifi' && cfgDefaults.priority === 'wifi' && cfgDefaults.transport.type === 'tcp' &&
+      cfgDefaults.transport.port === 8080 && cfgDefaults.transport.path === '/' && cfgDefaults.dhcp && cfgDefaults.addonType === 'none',
+    'empty fields take the firmware defaults',
+  );
+  assert(loadConfig('{"device":{"boxID":"1"}}').config.boxID === 0, 'a wrong-typed field falls back to its default');
+  const missing = loadConfig(null);
+  assert(!missing.fromFile && missing.config.mode === 'ethernet' && missing.notes[0].code === 'missing', 'no config.json runs applyDefaultConfig (ethernet)');
+  assert(loadConfig('{oops').notes[0].code === 'parse-error' && !loadConfig('{oops').fromFile, 'an unreadable file runs the defaults');
+  const norm = (doc: object) => loadConfig(JSON.stringify(doc));
+  const n1 = norm({ network: { mode: 'lte' } });
+  assert(n1.config.mode === 'ethernet' && n1.notes.some((n) => n.code === 'mode-unknown'), 'an unknown network.mode becomes ethernet');
+  const n2 = norm({ network: { mode: 'wifi', priority: 'lte' } });
+  assert(n2.config.priority === 'ethernet' && n2.notes.some((n) => n.code === 'priority-unknown'), 'an unknown priority becomes ethernet');
+  const n3 = norm({ network: { mode: 'wifi' }, transport: { type: 'udp' } });
+  assert(n3.config.transport.type === 'tcp' && n3.notes.some((n) => n.code === 'transport-unknown'), 'an unknown transport becomes tcp');
+  const n4 = norm({ network: { mode: 'gsm' }, addon: { type: 'gsm' }, transport: { type: 'ws' } });
+  assert(n4.config.transport.type === 'tcp' && n4.notes.some((n) => n.code === 'gsm-no-ws'), 'ws on gsm becomes tcp');
+  const n5 = norm({ network: { mode: 'ethernet' }, transport: { type: 'ws' } });
+  assert(n5.config.transport.type === 'tcp' && n5.notes.some((n) => n.code === 'ws-needs-wifi'), 'ws outside wifi mode becomes tcp');
+  const n6 = norm({ network: { mode: 'gsm' }, addon: { type: 'none' } });
+  assert(n6.config.mode === 'wifi' && n6.notes.some((n) => n.code === 'gsm-needs-addon'), 'gsm without the gsm add-on becomes wifi');
+  assert((n6.doc.network as Record<string, unknown>).mode === 'wifi', 'the fix is written back into config.json');
+  assert(norm({ network: { mode: 'WiFi', priority: 'WIFI' }, transport: { type: 'WS' } }).notes.length === 0, 'values compare case-insensitively');
+  const ssl = norm({ network: { mode: 'wifi' }, transport: { ssl: true } });
+  assert(ssl.notes.some((n) => n.code === 'ssl-ignored') && !('network' in ssl.doc && (ssl.doc.network as Record<string, unknown>).priority), 'ssl:true is only warned about, not rewritten');
+
+  const hybrid = norm({ network: { mode: 'hybrid', priority: 'wifi' }, wifi: { ssid: 'lab' } }).config;
+  assert(activeInterface(hybrid, { lan: true, wifi: true, gsm: false }) === 'wifi', 'hybrid uses the priority interface');
+  assert(activeInterface(hybrid, { lan: true, wifi: false, gsm: false }) === 'eth', 'and falls over when it drops');
+  assert(activeInterface({ ...hybrid, wifi: { ssid: '', password: '' } }, { lan: false, wifi: true, gsm: false }) === null, 'Wi-Fi without an SSID never joins');
+
+  assert(backoffSequence(8).join() === '1000,2000,4000,8000,16000,32000,60000,60000', 'retry waits double from 1 s to a 60 s cap');
+  assert(resolveSeq(0, 0, null) === 1, 'a blank node starts at seq 1');
+  assert(resolveSeq(40, 12, null) === 40 && resolveSeq(0, 12, null) === 13, 'seq resumes from seq.dat or the queue');
+  assert(resolveSeq(0, 0, Date.UTC(2026, 11, 10) / 1000) === Date.UTC(2026, 11, 10) / 60000, 'with a sane RTC, seq is at least the minutes since 1970');
+
+  // --- iot node: the running engine, on a fake clock and a fake bridge ---
+  let clockMs = Date.UTC(2026, 11, 10, 1, 0, 0);
+  const node = new IotNodeSimulator();
+  const store = memoryStore();
+  store.set('shs.iot.config', JSON.stringify({
+    device: { boxID: 1 }, network: { mode: 'ethernet', priority: 'ethernet' },
+    transport: { type: 'tcp', host: '127.0.0.1', port: 5001, path: '/' },
+    rules: ['Q1:OR:I1,I2', 'Q2:AND:I3,I4', 'Q3:OFF:', 'Q4:OFF:'],
+  }));
+  node.store = store;
+  node.clock = () => clockMs;
+  const sent: SendRequest[] = [];
+  let reply: (req: SendRequest) => SendResult = (req) => ({ written: true, responses: [JSON.stringify({ ack_seq: req.seq, status: 'ok', duplicate: false })], error: '', wire: '', elapsedMs: 3 });
+  node.bridge = { send: async (_url, req) => (sent.push(req), reply(req)), health: async () => true };
+  node.applyConfig({ rtcClock: 'utc' });
+  node.halt();
+  const run = async (ms: number) => {
+    for (let t = 0; t < ms; t += 50) {
+      clockMs += 50;
+      node.tick(clockMs);
+      await new Promise((r) => setImmediate(r));
+    }
+  };
+  await run(3000); // boot
+  const firstSeq = node.state.nextSeq;
+  assert(firstSeq === Date.UTC(2026, 11, 10, 1, 0, 0) / 60000, `a fresh node takes the RTC floor as its first seq (got ${firstSeq})`);
+  assert(store.get('shs.iot.seq') === String(firstSeq + 32), 'seq.dat reserves a block of 32 ahead');
+
+  node.setInput(0, true);
+  await run(300);
+  node.setInput(0, false);
+  await run(1000);
+  assert(node.state.log.length === 0 && sent.length === 0, 'a press shorter than the 500 ms debounce is not seen');
+
+  node.setInput(0, true);
+  await run(900);
+  assert(sent.length === 1, `holding I1 past the debounce sends one message (sent ${sent.length})`);
+  const on = JSON.parse(sent[0].json);
+  assert(on.dig_in[0] === 1 && on.q[0] === 1 && on.q[1] === 0 && on.seq === firstSeq, 'it carries I1 ON and Q1 from the rules');
+  assert(node.state.queue.length === 0 && node.state.lastAckedSeq === firstSeq, 'the ACK empties the queue');
+  node.setInput(0, false);
+  await run(900);
+  assert(sent.length === 2 && JSON.parse(sent[1].json).dig_in[0] === 0 && JSON.parse(sent[1].json).seq === firstSeq + 1, 'the release is the next message, with the next seq');
+
+  node.setInput(2, true);
+  await run(200);
+  node.setInput(3, true);
+  await run(1000);
+  const both = JSON.parse(sent[sent.length - 1].json);
+  assert(both.dig_in[2] === 1 && both.dig_in[3] === 1 && both.q[1] === 1, 'changes inside one settle window merge into one message; Q2 = I3 AND I4');
+  node.setInput(2, false);
+  node.setInput(3, false);
+  await run(1000);
+
+  // A silent server: three 20 s attempts per round, then the back-off doubles.
+  const waits: number[] = [];
+  reply = () => ({ written: true, responses: [], error: '', wire: '', elapsedMs: 3000 });
+  node.setTimeScale(60);
+  const eventsBefore = node.events.length;
+  const queued = node.state.nextSeq; // the seq Send now is about to take
+  node.run('send-now');
+  await run(12_000);
+  for (const e of node.events.slice(0, node.events.length - eventsBefore)) if (e.name === 'BACKOFF') waits.unshift(Number(e.payload.wait_ms));
+  assert(waits.slice(0, 5).join() === '1000,2000,4000,8000,16000', `failed rounds back off 1, 2, 4, 8, 16 s (got ${waits})`);
+  assert(node.state.queue.some((q) => q.seq === queued), 'the unacknowledged message stays queued');
+  const attempts = node.state.log.filter((l) => l.seq === queued);
+  assert(attempts.length >= 9 && [...attempts].reverse().slice(0, 6).map((l) => l.attempt).join() === '1,2,3,1,2,3', 'each round makes three attempts');
+
+  // The network drops: messages queue; after 30 s ERR blinks 3; back up, they drain in order.
+  reply = (req) => ({ written: true, responses: [JSON.stringify({ ack_seq: req.seq, status: 'ok' })], error: '', wire: '', elapsedMs: 2 });
+  await run(3000);
+  assert(node.state.queue.length === 0, 'the server answering again drains the queue');
+  node.setLink('lan', false);
+  const sentBeforeUnplug = sent.length;
+  for (let i = 0; i < 3; i++) {
+    node.run('send-now');
+    await run(200);
+  }
+  await run(1000);
+  assert(sent.length === sentBeforeUnplug && node.state.queue.length === 3, 'with the cable out nothing is sent and the queue grows');
+  assert(node.errBlinks() === 3 && node.runLed() === 'wait', 'after 30 s without network ERR blinks 3 times and RUN stays on');
+  node.setLink('lan', true);
+  await run(4000);
+  const drained = sent.slice(sentBeforeUnplug).map((r) => r.seq);
+  assert(node.state.queue.length === 0 && drained.join() === [...drained].sort((a, b) => a - b).join(), `the queue drains in seq order (${drained})`);
+  assert(node.errBlinks() === 0 && node.runLed() === 'cloud', 'and the LEDs recover');
+
+  node.setFault('ads', true);
+  node.run('send-now');
+  await run(500);
+  assert(JSON.parse(sent[sent.length - 1].json).an_in.join() === '0,0,0,0' && node.errBlinks() === 1, 'a failing ADS sends 0 and ERR blinks once');
+  node.setFault('ads', false);
+
+  // Recreated from what is stored: seq carries on (seq.dat), never repeats.
+  const lastSeq = node.state.nextSeq - 1;
+  node.halt();
+  const again = new IotNodeSimulator();
+  again.store = store;
+  again.clock = () => clockMs;
+  again.bridge = node.bridge;
+  again.applyConfig({ rtcClock: 'utc' });
+  again.halt();
+  assert(again.state.nextSeq > lastSeq, `seq continues after a reload (${lastSeq} → ${again.state.nextSeq})`);
+  assert(evalOutput(again.state.rules[0], 1) === 1, 'config.json is read back from storage');
+  void FW;
   console.log('engine self-check passed');
 }
 

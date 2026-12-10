@@ -4,6 +4,7 @@ import { RfidHandheldSimulator } from './rfid/rfid-handheld';
 import { RfidReaderSimulator } from './rfid/rfid-reader';
 import { NutrunnerSimulator } from './nutrunner/nutrunner';
 import { DigitalIoSimulator } from './digital-io/digital-io';
+import { IotNodeSimulator } from './iot-node/iot-node';
 import { McPlcSimulator } from './plc/mc-plc';
 
 export type AnySimulator = Simulator<any>;
@@ -19,6 +20,7 @@ export const simulators: AnySimulator[] = [
   new RfidReaderSimulator(),
   new NutrunnerSimulator(),
   new DigitalIoSimulator(),
+  new IotNodeSimulator(),
   new McPlcSimulator(),
 ];
 
