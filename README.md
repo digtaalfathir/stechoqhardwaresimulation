@@ -149,7 +149,7 @@ its firmware rather than on a document. It is a **client**: it measures, gives e
 queues it like the SD-card log and pushes it to a server until that server sends an ACK. Push buttons
 on I1–I4 (I12–I19 with the input expansion) count only after 500 ms of stable input, so a short tap
 is ignored and a press and a release are two messages. Q1–Q4 cannot be clicked: only the rules in
-`config.json` move them (`"Q1=OR,I1,I2"`; the last rule for an output wins, `NOT` uses its first
+`config.json` move them (`"Q1:OR:I1,I2"`; the last rule for an output wins, `NOT` uses its first
 input). A1–A4 are driven by a constant, a wave, noise, a step or a drift and sent as the firmware's
 0–255 value; the DHT22 temperature is truncated to tenths in float32, as the STM32 does. The payload
 is byte for byte the firmware's:
