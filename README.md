@@ -13,6 +13,7 @@ dependencies at all.
 | `npm run dev`        | Dev server with HMR                          |
 | `npm run remote-io-bridge` | Remote I/O bridge: HTTP 8205, Modbus TCP 1502, MQTT 1884 (`dio-bridge` is an alias) |
 | `npm run iot-node-bridge` | IoT Node bridge: sends the node's messages over TCP / HTTP / MQTT / WebSocket, HTTP 8202 |
+| `npm run camera-bridge` | Camera bridge: MJPEG stream for OpenCV and the results receiver, HTTP 8203 |
 | `npm run build`      | Typecheck, then build to `dist/`           |
 | `npm run check`      | Headless self-check of the simulation engine |
 | `npm run preview`    | Serve the production build locally           |
@@ -39,6 +40,7 @@ are needed and deep links survive a hard refresh. There is no backend: the app i
 | Nutrunner / Tightening Tool | `nutrunner`     | Open Protocol — telegrams generated              |
 | Remote I/O (Modbus)         | `digital-io`    | Modbus TCP, MQTT and REST — local bridge          |
 | IoT Node                    | `iot-node`      | TCP, HTTP POST, MQTT, WebSocket — sent via local bridge |
+| Camera (Webcam)             | `camera`        | MJPEG stream and HTTP POST — via local bridge |
 | PLC (MC Protocol)           | `plc`           | MC Protocol 3E — really served, via local bridge |
 
 Everything that speaks REST — both RFID readers, and the I/O block when its transport is REST —
@@ -206,6 +208,122 @@ and set `transport.path` to `iot/<boxID>/data`. The node is drawn in
 [src/simulators/iot-node/firmware.ts](src/simulators/iot-node/firmware.ts) and is checked by
 `npm run check` against the exact payload, the rules, the ACK parser and every `config.json` fix.
 
+The **Camera (Webcam)** stands in for the USB webcam of the AI Vision class. The participant's
+YOLO program reads a camera through OpenCV; on the practice bench the source is `0`, here it is the
+MJPEG stream of [public/camera-bridge.mjs](public/camera-bridge.mjs). The program does not change —
+only the source in its config file does.
+
+The workspace plays a scenario video, draws each frame on a canvas at the stream's size (1280×720 or
+640×480, up to 30 fps) with the chosen conditions — brightness, blur, noise, a shifted view — and
+posts it to the bridge as a JPEG. That canvas is exactly what the program receives. The bridge
+serves the frames as `multipart/x-mixed-replace` at the stream's own rate, repeating the last frame
+when the page sends fewer, as a stalled camera would. With no video yet, a built-in **demo clip**
+(drawn on the canvas, 24 s) sends six dollies down a conveyor; two are missing a wheel. Your own
+video can be opened instead, with its **sidecar** — the answer key:
+
+```json
+{ "segments": [ { "from": 0.0, "to": 2.5, "label": "OK", "classes": ["roda"] } ] }
+```
+
+`from` is inclusive and `to` exclusive, in seconds of video time; `label` is `OK` or `NG`. Bad or
+overlapping segments are dropped with the reason on screen. The scenario videos themselves (parts
+OK/NG, dollies with and without all wheels, PPE/hazard) are still to be added by the team.
+
+The program POSTs each verdict to `/result`:
+
+```json
+{ "camera": "CAM-01", "frame_id": 1532, "timestamp": "2026-12-10T08:15:30Z", "result": "NG",
+  "detections": [ { "class": "roda", "confidence": 0.91, "box": [412, 288, 96, 94] } ] }
+```
+
+`box` is x, y, width, height in pixels; `frame_id` is the program's own counter. A malformed result
+is refused with `400` and a list of reasons. The dashboard counts Inspected, OK and NG, **missed
+defects** (key NG, result OK) and **false alarms** (key OK, result NG), fills the 2×2 table, lights
+the stack light green or red with a buzzer, and draws the last result's boxes over the picture.
+Results export as CSV or JSON per result (video time, key, result, top confidence) and the 2×2 table
+as its own CSV. *Take photo* saves the frame being streamed to
+`./dataset/<latih|validasi>/<label>/<label>_0001.jpg` beside the bridge.
+
+**Limitation — how a result is keyed.** The bridge stamps each result with the video time of the
+last frame it served when the result *arrived*, not of the frame the program analysed (the format
+carries no reference to it). A slow model, or OpenCV's own buffering, is scored slightly later in the
+video, so near a segment change a verdict can be keyed by the next segment.
+
+```sh
+npm run camera-bridge                     # from this repository
+node camera-bridge.mjs                    # the file downloaded from /camera-bridge.mjs
+node camera-bridge.mjs --results-only     # practice bench: a real webcam, no stream
+node camera-bridge.mjs --http-port 8303 --dataset ./images --allow-origin https://example.test
+```
+
+It listens on `127.0.0.1:8203` only and answers pages from this site or localhost; programs and
+`curl` send no `Origin` and are always served. With `--results-only` (V-12) there is no stream and
+no frames: the program on the mini PC reads the webcam itself and POSTs to the same `/result`, and
+the same dashboard counts its verdicts without a key.
+
+A small example program — OpenCV reads the source from `config.json` and POSTs a guessed result;
+no YOLO — is also shown in the workspace guide:
+
+```json
+{
+  "source": "http://127.0.0.1:8203/stream",
+  "camera": "CAM-01",
+  "result_url": "http://127.0.0.1:8203/result",
+  "every_n_frames": 15
+}
+```
+
+```python
+"""Read the camera, decide, POST the result.
+
+The same program runs on the practice bench and in the simulator; only
+config.json differs: "source": 0 is the USB webcam, the bridge URL is the
+simulator. This example decides at random instead of running YOLO.
+"""
+import json
+import random
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+
+import cv2
+
+cfg = json.load(open("config.json"))
+cap = cv2.VideoCapture(cfg["source"])
+if not cap.isOpened():
+    raise SystemExit(f"cannot open {cfg['source']}")
+
+frame_id = 0
+while True:
+    ok, frame = cap.read()  # read every frame, so the picture stays current
+    if not ok:
+        break
+    frame_id += 1
+    if frame_id % cfg.get("every_n_frames", 15):
+        continue
+    h, w = frame.shape[:2]
+    # Your model goes here: detections = model(frame) ...
+    result = random.choice(["OK", "NG"])
+    detections = [{"class": "roda", "confidence": round(random.uniform(0.5, 0.99), 2),
+                   "box": [w // 3, h // 2, w // 10, h // 8]}]
+    body = {"camera": cfg["camera"], "frame_id": frame_id,
+            "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "result": result, "detections": detections}
+    req = urllib.request.Request(cfg["result_url"], json.dumps(body).encode(),
+                                 {"Content-Type": "application/json"})
+    try:
+        print(frame_id, result, urllib.request.urlopen(req, timeout=2).read().decode())
+    except urllib.error.HTTPError as e:
+        print(frame_id, "refused:", e.read().decode())
+```
+
+The frame pump lives in [src/components/camera/](src/components/camera/) and keeps streaming while
+you browse other pages; a hidden browser tab still slows its timers, and on a machine without GPU
+help a noisy 720p frame takes long to encode — the status bar shows the new frames reaching the
+bridge each second. The sidecar, scoring and exports are in
+[src/simulators/camera/vision.ts](src/simulators/camera/vision.ts) and checked by `npm run check`;
+the bridge checks its stream, the result format and the dataset paths with `--check`.
+
 The PLC is the one device a browser cannot be on its own: an acquisition program *connects to* a
 PLC, and a page can neither accept a TCP connection nor start a program on the visitor's machine. So
 the socket half is [public/mc-plc.mjs](public/mc-plc.mjs) — one file, no dependencies, **served by
@@ -256,8 +374,8 @@ Inside this repo, `npm run mc-plc` runs the same file. It can also be hosted onc
 (`MC_PORTS`, `HTTP_PORT`, `PUBLIC_HOST`, `SESSION_IDLE_MIN`; build the site with
 `VITE_PLC_BRIDGE_URL` pointing at it, behind HTTPS) — not needed for the local setup above.
 
-Devices still in the catalog but not implemented (Industrial Camera, REST API Device, TCP
-Device) appear as planned rows in the explorer.
+Devices still in the catalog but not implemented (REST API Device, TCP Device) appear as planned
+rows in the explorer. The Camera (Webcam) replaced the planned Industrial Camera: YOLO needs pictures.
 
 ## Layout
 
@@ -269,6 +387,7 @@ src/
 │   ├── nutrunner/       Tightening tool
 │   ├── digital-io/      Remote I/O (Modbus) — socket side: public/remote-io-bridge.mjs
 │   ├── iot-node/        IoT Node firmware model — socket side: public/iot-node-bridge.mjs
+│   ├── camera/          Camera (Webcam): sidecar, scoring, exports — socket side: public/camera-bridge.mjs
 │   ├── plc/             MC Protocol PLC (socket side: public/mc-plc.mjs)
 │   ├── registry.ts      The one place devices are registered
 │   └── engine.check.ts  npm run check
@@ -278,6 +397,7 @@ src/
 │   ├── nutrunner/       The tightening station, the torque curve and the MID 0061 decoder
 │   ├── dio/             The Remote I/O module, its field devices and the Modbus process image
 │   ├── iot-node/        The node, its field, delivery, config.json and the practice-server guide
+│   ├── camera/          The frame pump and demo clip, the dashboard and the guide
 │   └── plc/             The Q-series rack, the device monitor and the frame decoder
 ├── pages/               Home, explorer, workspace, docs, about
 ├── lib/                 Hash router, React binding, settings store, i18n

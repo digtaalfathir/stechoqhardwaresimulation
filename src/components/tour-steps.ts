@@ -131,6 +131,26 @@ export function tourSteps(id: string, name: string, t: Translate): TourStep[] {
       s('.iot-log', 'iot.log', 'Send log', 'Each attempt with its seq, transport, send and ACK time, result, and the payload to copy.'),
       s('.iot-guide', 'iot.guide', 'Practice server', 'Settings and the command for Server-IoT-Node per transport — for MQTT, with the ACK topic the firmware listens on.'),
     ],
+    camera: [
+      s('.cam-status', 'cam.status', 'Source and stream', 'Which video plays, at what size and rate, and how many programs read the stream. A chip says it is a video, not a live camera.'),
+      s(
+        '.cam-view',
+        'cam.view',
+        'What the program sees',
+        'This canvas is exactly the frame the bridge streams. The bar under it is the answer key: green OK, red NG. Play, pause, step one frame, loop or change the speed.',
+      ),
+      s(
+        '.cam-dash',
+        'cam.dash',
+        'Dashboard',
+        'Every result your program POSTs, scored against the key at that moment: missed defects, false alarms and the 2×2 table. The stack light and buzzer follow the last verdict.',
+      ),
+      s('.cam-source', 'cam.source', 'Video and key', 'The demo clip, or your own video with its sidecar JSON — the file that says which seconds are OK and which are NG.'),
+      s('.cam-streampanel', 'cam.stream', 'Stream and conditions', '1280×720 or 640×480 at up to 30 fps; darken, blur, add noise or shift the view to test your model.'),
+      s('.cam-dataset', 'cam.dataset', 'Dataset', 'Save the frame being streamed into dataset/latih or dataset/validasi under a label, numbered automatically.'),
+      s('.cam-results', 'cam.results', 'Results', 'Each verdict with its video time, key, confidence and frame; export them as CSV or JSON.'),
+      s('.cam-guide', 'cam.guide', 'Connect your program', 'The source line for OpenCV, the result format, an example program, and --results-only for a real webcam.'),
+    ],
     plc: [
       s(
         '.pl-status',

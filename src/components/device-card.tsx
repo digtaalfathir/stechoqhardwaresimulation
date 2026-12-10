@@ -14,6 +14,7 @@ export const REACH: Record<string, Reach> = {
   nutrunner: 'generated',
   'digital-io': 'bridge',
   'iot-node': 'bridge',
+  camera: 'bridge',
   plc: 'bridge',
 };
 
@@ -51,6 +52,11 @@ export const highlights = (id: string, t: Translate): string[] =>
       t('hl.iot.1', 'Push buttons, rules for Q1–Q4, analog inputs and a DHT22, as the firmware runs them'),
       t('hl.iot.2', 'Real TCP, HTTP POST, MQTT or WebSocket to your server; queued until the ACK'),
       t('hl.iot.3', 'config.json imports and exports as on the hardware; inject network and module faults'),
+    ],
+    camera: [
+      t('hl.cam.1', 'A scenario video served as MJPEG: cv2.VideoCapture opens it like a webcam'),
+      t('hl.cam.2', 'Verdicts scored against the video’s key: missed defects, false alarms, 2×2'),
+      t('hl.cam.3', 'Vary light, blur, noise and position; save frames to a dataset'),
     ],
     plc: [
       t('hl.pl.1', 'Q-series rack with a live device monitor'),

@@ -1,0 +1,507 @@
+/* ============================================================================
+   Camera (Webcam) workspace: the picture the program receives beside the
+   dashboard that scores it; the video and its key, the stream, the dataset,
+   the results and the guide below.
+   ========================================================================== */
+
+.cam-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 9px 14px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+}
+.cam-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.cam-dot.on {
+  background: #17a55f;
+  box-shadow: 0 0 0 4px rgba(23, 165, 95, 0.18);
+}
+.cam-dot.off {
+  background: #e8901f;
+  box-shadow: 0 0 0 4px rgba(232, 144, 31, 0.18);
+}
+.cam-kv b {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+
+.cam-start {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+}
+.cam-start h3 {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+}
+.cam-start p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.cam-cmd {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.cam-cmd code {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  font: 11.5px/1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.cam-top,
+.cam-mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+  align-items: start;
+}
+.cam-mid {
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr);
+}
+.cam-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .cam-top,
+  .cam-mid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- the picture ------------------------------------------------------------ */
+
+.cam-view {
+  overflow: hidden;
+}
+.cam-stage {
+  position: relative;
+  margin: 0 auto;
+  background: #000;
+}
+.cam-frame,
+.cam-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cam-hint {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font: 11px var(--mono);
+}
+.cam-timeline {
+  position: relative;
+  padding: 8px 14px 0;
+}
+.cam-segs {
+  position: relative;
+  height: 6px;
+  margin: 0 8px;
+  border-radius: 3px;
+  background: var(--panel-sunken);
+  overflow: hidden;
+}
+.cam-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-right: 1px solid var(--panel);
+}
+.cam-seg.OK {
+  background: #2fb36d;
+}
+.cam-seg.NG {
+  background: #d9443b;
+}
+.cam-timeline input {
+  width: 100%;
+  margin: 2px 0 0;
+}
+.cam-controls,
+.cam-row,
+.cam-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.cam-controls {
+  padding: 4px 14px 10px;
+}
+.cam-controls .spacer,
+.cam-actions .spacer {
+  flex: 1;
+}
+.cam-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.cam-check select,
+.cam-label {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 3px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.cam-label {
+  width: 120px;
+  font-family: var(--mono);
+}
+.cam-time {
+  font: 12px var(--mono);
+  color: var(--ink-2);
+}
+.cam-key {
+  font: 600 12px var(--mono);
+  padding: 2px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+}
+.cam-key.OK {
+  color: var(--ok);
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
+}
+.cam-key.NG {
+  color: var(--error);
+  background: var(--error-bg);
+  border-color: var(--error-line);
+}
+
+.cam-real {
+  padding: 12px 14px;
+}
+.cam-real h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.cam-real p {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.cam-last,
+.cam-code {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  background: var(--panel-sunken);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 11.5px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* --- dashboard ---------------------------------------------------------------- */
+
+.cam-dash-body {
+  display: flex;
+  gap: 14px;
+  padding: 12px 14px 4px;
+  align-items: center;
+}
+.cam-tower {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  flex: none;
+}
+.lamp {
+  stroke: rgba(0, 0, 0, 0.25);
+}
+.lamp.red {
+  fill: #5a2622;
+}
+.lamp.amber {
+  fill: #5a4a1e;
+}
+.lamp.green {
+  fill: #1f4a32;
+}
+.lamp.red.on {
+  fill: #ff3b30;
+  filter: drop-shadow(0 0 6px #ff3b30);
+}
+.lamp.green.on {
+  fill: #2fe07f;
+  filter: drop-shadow(0 0 6px #2fe07f);
+}
+.cam-buzzer {
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.cam-buzzer.on {
+  color: var(--error);
+  font-weight: 700;
+}
+.cam-counters {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+.cam-counter {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel-sunken);
+}
+.cam-counter span {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.cam-counter b {
+  font: 700 20px var(--mono);
+}
+.cam-counter.ok b {
+  color: var(--ok);
+}
+.cam-counter.ng b,
+.cam-counter.bad b {
+  color: var(--error);
+}
+.cam-counter.bad {
+  border-color: var(--error-line);
+  background: var(--error-bg);
+}
+.cam-counter.warn {
+  border-color: var(--warn-line);
+  background: var(--warn-bg);
+}
+.cam-counter.warn b {
+  color: var(--warn);
+}
+.cam-2x2 {
+  margin: 8px 14px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.cam-2x2 th,
+.cam-2x2 td {
+  padding: 5px 14px;
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.cam-2x2 thead th,
+.cam-2x2 tbody th {
+  background: var(--panel-sunken);
+  font-size: 11px;
+  color: var(--ink-2);
+}
+.cam-2x2 td {
+  font: 700 15px var(--mono);
+}
+.cam-2x2 td.good {
+  color: var(--ok);
+}
+.cam-2x2 td.bad {
+  color: var(--error);
+  background: var(--error-bg);
+}
+.cam-2x2 td.warn {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+.cam-note {
+  margin: 4px 14px;
+  font-size: 12px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.cam-body .cam-note {
+  margin: 6px 0 0;
+}
+.cam-bad {
+  color: var(--error);
+}
+.cam-good {
+  color: var(--ok);
+}
+.cam-dash .cam-actions {
+  padding: 8px 14px 12px;
+}
+.cam-pill {
+  font: 11px var(--mono);
+  padding: 1px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+.cam-pill.hit {
+  color: var(--ok);
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
+}
+.cam-pill.missed {
+  color: var(--error);
+  background: var(--error-bg);
+  border-color: var(--error-line);
+}
+.cam-pill.false {
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+}
+
+/* --- panels below ---------------------------------------------------------------- */
+
+.cam-body {
+  padding: 10px 14px 12px;
+}
+.cam-file {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.cam-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.cam-seglist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.cam-sliders {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+.cam-sliders label {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.cam-sliders b {
+  font: 12px var(--mono);
+  text-align: right;
+}
+.cam-sliders input {
+  width: 100%;
+  min-width: 0;
+}
+.cam-note code,
+.cam-guide-body code {
+  font: 11.5px var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.cam-results,
+.cam-guide {
+  margin-bottom: 12px;
+}
+.cam-results .panel-head .muted {
+  font-size: 11.5px;
+}
+.cam-empty {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 12.5px;
+}
+.cam-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.cam-table th {
+  text-align: left;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-alt);
+  white-space: nowrap;
+}
+.cam-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.cam-table td.mono,
+.cam-note.mono {
+  font-family: var(--mono);
+}
+.cam-guide-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px 20px;
+  padding: 12px 14px;
+}
+.cam-guide-body .cam-wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.cam-guide-body > div {
+  min-width: 0;
+}
+.cam-guide-body h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.cam-guide-body p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 640px) {
+  .cam-cmd {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .cam-cmd .muted {
+    grid-column: 1 / -1;
+  }
+  .cam-dash-body {
+    align-items: start;
+  }
+  .cam-sliders label {
+    grid-template-columns: 90px minmax(0, 1fr) 36px;
+  }
+}

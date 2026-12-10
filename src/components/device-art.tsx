@@ -259,6 +259,51 @@ const ART: Record<string, (p: Paint) => ReactNode> = {
     </>
   ),
 
+  camera: (p) => (
+    <>
+      <rect x="0" y="182" width="320" height="18" className="art-floor" />
+      {/* conveyor */}
+      <rect x="0" y="150" width="320" height="10" fill="#3a4048" />
+      <rect x="0" y="160" width="320" height="22" fill={p.metal} />
+      {[30, 80, 130, 180, 230, 280].map((x) => (
+        <circle key={x} cx={x} cy="171" r="6" fill="#8a929b" />
+      ))}
+      {/* a dolly with one wheel missing */}
+      <rect x="150" y="104" width="44" height="32" fill="#b88a55" stroke="#8b6234" />
+      <rect x="198" y="112" width="40" height="24" fill="#b88a55" stroke="#8b6234" />
+      <rect x="140" y="134" width="108" height="9" fill="#e57a1f" />
+      <path d="M140 136 L132 92 L142 92" fill="none" stroke="#3d4650" strokeWidth="3.5" />
+      {[152, 180, 236].map((x) => (
+        <circle key={x} cx={x} cy="147" r="6.5" fill="#1d2024" />
+      ))}
+      <rect x="206" y="143" width="3" height="5" fill="#7b838b" />
+      {/* the webcam on its arm, and what it sees */}
+      <rect x="38" y="10" width="6" height="172" fill="#5b636c" />
+      <rect x="40" y="18" width="70" height="5" fill="#5b636c" />
+      <path d="M104 40 L132 160 L264 160 L118 40 Z" fill="#2f6fd0" opacity=".1" />
+      <rect x="94" y="22" width="34" height="22" rx="6" fill="#23272c" />
+      <circle cx="111" cy="33" r="7" fill="#0e1114" stroke="#5f6870" />
+      <circle cx="111" cy="33" r="3" fill="#2f6fd0" className="art-blink" />
+      {/* the program's box around the gap */}
+      <rect x="194" y="134" width="26" height="20" fill="none" stroke="#ff4d4f" strokeWidth="2.5" />
+      <rect x="194" y="122" width="44" height="12" fill="#ff4d4f" />
+      <text x="216" y="131" textAnchor="middle" fontSize="8" fontWeight="700" fill="#fff" fontFamily="monospace">
+        NG 0.91
+      </text>
+      <rect x="238" y="20" width="72" height="16" rx="8" fill="#7fe3b6" />
+      <text x="274" y="31.5" textAnchor="middle" fontSize="9" fontWeight="700" fill="#0b2236" fontFamily="monospace">
+        /stream
+      </text>
+      {/* stack light: red for the NG */}
+      <rect x="288" y="58" width="16" height="8" rx="4" fill="#3a4048" />
+      <rect x="287" y="66" width="18" height="16" fill="#ef4444" />
+      <rect x="283" y="64" width="26" height="20" fill="#ef4444" opacity=".5" filter={p.blur} />
+      <rect x="287" y="82" width="18" height="16" fill="#5f4b22" />
+      <rect x="287" y="98" width="18" height="16" fill="#1f4a32" />
+      <rect x="293" y="114" width="6" height="36" fill="#4b525a" />
+    </>
+  ),
+
   plc: (p) => (
     <>
       <rect x="0" y="182" width="320" height="18" className="art-floor" />

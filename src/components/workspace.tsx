@@ -22,6 +22,8 @@ import { DigitalIoSimulator } from '../simulators/digital-io/digital-io';
 import { DigitalIoWorkspace } from './dio/dio-workspace';
 import { IotNodeSimulator } from '../simulators/iot-node/iot-node';
 import { IotNodeWorkspace } from './iot-node/iot-workspace';
+import { CameraSimulator } from '../simulators/camera/camera';
+import { CameraWorkspace } from './camera/camera-workspace';
 
 const STATUS_TONE: Record<DeviceStatus, Tone> = {
   OFFLINE: 'neutral',
@@ -133,6 +135,9 @@ export function Workspace({ sim }: { sim: AnySimulator }) {
       ) : sim instanceof IotNodeSimulator ? (
         // The IoT Node: a client that pushes telemetry and waits for the ACK.
         <IotNodeWorkspace sim={sim} />
+      ) : sim instanceof CameraSimulator ? (
+        // The camera: a scenario video served as MJPEG, and the verdicts scored.
+        <CameraWorkspace sim={sim} />
       ) : (
       <>
       <ConfigPanel key={sim.meta.id} sim={sim} />
