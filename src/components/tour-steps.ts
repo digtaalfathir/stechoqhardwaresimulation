@@ -84,12 +84,18 @@ export function tourSteps(id: string, name: string, t: Translate): TourStep[] {
     'digital-io': [
       s('.dio-status', 'io.status', 'Module and transport', 'Switch between Modbus TCP, REST and MQTT, and between 4, 8 and 16 channels, right here.'),
       s(
+        '.dio-guide',
+        'io.guide',
+        'Connection guide',
+        'How to start the Remote I/O bridge, and the host, port and topics a Modbus master or MQTT client connects to. It opens by itself while the bridge is missing.',
+      ),
+      s(
         '.dio-stage-box',
         'io.box',
-        'The I/O box',
-        'An ESP32 + W5500 box with sensors on its inputs and loads on its outputs. Click a device to switch its channel; push buttons act while held.',
+        'The remote I/O',
+        'A Modbus TCP remote I/O with sensors on its inputs and loads on its outputs. Click a device to switch its channel; push buttons act while held.',
       ),
-      s('.dio-strip', 'io.strip', 'Quick actions', 'Randomise the inputs, pulse DO01, drop every output, or reset the box.'),
+      s('.dio-strip', 'io.strip', 'Quick actions', 'Randomise the inputs, pulse DO01, drop every output, or reset the module.'),
       s('.dio-pi', 'io.pi', 'Process image', 'Both Modbus bit tables with their words, and the last frame byte by byte. Click a bit to flip it.'),
       s('.dio-tables', 'io.tables', 'Channels', 'Address, field device, your own comment, state and change count for every channel.'),
     ],

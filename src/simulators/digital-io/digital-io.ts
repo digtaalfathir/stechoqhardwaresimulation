@@ -26,6 +26,17 @@ interface DioState {
   bridgeError: string;
   bridgeId: string;
   bridgeSeq: number;
+  /** Where the bridge really listens, as it reports it — the guide shows these. */
+  endpoints: BridgeEndpoints | null;
+  clients: { modbus: number; mqtt: number };
+}
+
+export interface BridgeEndpoints {
+  rest: string;
+  modbusTcp: string;
+  unitId: number;
+  mqtt: string;
+  topics: { state: string; events: string; setInputs: string; setOutputs: string };
 }
 
 interface BridgeEvent {
@@ -49,6 +60,7 @@ interface BridgeSnapshot {
   outputs: boolean[];
   seq: number;
   events: BridgeEvent[];
+  endpoints: BridgeEndpoints;
   clients: { modbus: number; mqtt: number };
 }
 
@@ -71,35 +83,37 @@ export function modbusAdu(tid: number, pdu: number[]): number[] {
 }
 
 /**
- * Digital I/O controller.
+ * Remote I/O (Modbus) — a generic remote I/O for Modbus practice.
  *
- * A block of discrete inputs and outputs — the shape shared by an ESP32 board,
- * a W5500 I/O module, a Modbus TCP coupler or a remote I/O rack. Toggling a
- * channel emits the same change notification the real module would push.
+ * A block of discrete inputs and outputs behind a Modbus TCP coupler, the
+ * shape of any remote I/O rack. The local bridge (public/remote-io-bridge.mjs)
+ * serves the same image over Modbus TCP, MQTT and HTTP. This is not the IoT
+ * Node: that one is a client that pushes telemetry, this one waits to be read.
+ * The id stays `digital-io` so old links keep working.
  */
 export class DigitalIoSimulator extends Simulator<DioState> {
   readonly meta: SimulatorMeta = {
     id: 'digital-io',
-    name: 'IoT Node (Digital I/O Controller)',
-    category: 'Industrial Tools',
+    name: 'Remote I/O (Modbus)',
+    category: 'Factory Devices',
     icon: 'io',
-    tagline: 'An ESP32 + W5500 I/O box with field sensors and actuators wired to it, its Modbus map and every frame.',
+    tagline: 'A generic Modbus TCP remote I/O with field sensors and loads wired to it, for Modbus practice.',
     description:
-      'Simulates a discrete I/O module. A local bridge exposes the same input/output image over REST, Modbus TCP and an embedded MQTT broker; the workspace also shows real Modbus and MQTT client activity.',
+      'A generic remote I/O for practising Modbus: a Modbus TCP coupler with 4, 8 or 16 digital inputs and outputs, sensors on the inputs and loads on the outputs. A local bridge serves the same I/O image as a Modbus TCP server (FC01 / FC02 / FC05 / FC15), through a small MQTT broker and over HTTP, so a real Modbus master, SCADA or MQTT client can read the inputs and drive the outputs while the workspace shows every request.',
     protocols: ['Modbus TCP', 'REST', 'MQTT'],
   };
 
   readonly configFields: ConfigField[] = [
-    { key: 'deviceId', label: 'Device ID', type: 'text', default: 'DIO-01', mono: true },
+    { key: 'deviceId', label: 'Device ID', type: 'text', default: 'RIO-01', mono: true },
     { key: 'channels', label: 'Channel Count', type: 'select', default: '8', options: ['4', '8', '16'], hint: 'Inputs and outputs per block' },
     { key: 'transport', label: 'Transport', type: 'select', default: 'Modbus TCP', options: ['Modbus TCP', 'REST', 'MQTT'] },
     {
       key: 'bridgeUrl',
       label: 'Local Bridge URL',
       type: 'text',
-      default: 'http://127.0.0.1:8202',
+      default: 'http://127.0.0.1:8205',
       mono: true,
-      hint: 'Start it with npm run dio-bridge',
+      hint: 'Start it with node remote-io-bridge.mjs (or npm run remote-io-bridge in the repo)',
     },
     {
       key: 'ip',
@@ -123,7 +137,7 @@ export class DigitalIoSimulator extends Simulator<DioState> {
       key: 'endpoint',
       label: 'REST Endpoint',
       type: 'text',
-      default: 'http://127.0.0.1:8202/api/io/events?source=workspace',
+      default: 'http://127.0.0.1:8205/api/io/events?source=workspace',
       mono: true,
       visibleWhen: { key: 'transport', equals: 'REST' },
       hint: 'Each change is really posted here',
@@ -132,7 +146,7 @@ export class DigitalIoSimulator extends Simulator<DioState> {
       key: 'topic',
       label: 'MQTT Topic Prefix',
       type: 'text',
-      default: 'stechoq/dio/DIO-01',
+      default: 'stechoq/rio/RIO-01',
       mono: true,
       visibleWhen: { key: 'transport', equals: 'MQTT' },
       hint: 'The bridge adds /state, /events, /inputs/set and /outputs/set',
@@ -160,6 +174,8 @@ export class DigitalIoSimulator extends Simulator<DioState> {
       bridgeError: '',
       bridgeId: '',
       bridgeSeq: 0,
+      endpoints: null,
+      clients: { modbus: 0, mqtt: 0 },
     };
   }
 
@@ -194,6 +210,8 @@ export class DigitalIoSimulator extends Simulator<DioState> {
       bridgeError: previous.bridgeError,
       bridgeId: previous.bridgeId,
       bridgeSeq: previous.bridgeSeq,
+      endpoints: previous.endpoints,
+      clients: previous.clients,
     });
     if (restartBridgeSync) {
       void this.updateBridge({ inputs: '0x0000', outputs: '0x0000' }).finally(() => this.startBridgeSync());
@@ -258,11 +276,15 @@ export class DigitalIoSimulator extends Simulator<DioState> {
           bridgeSeq: 0,
           inputs: data.inputs,
           outputs: data.outputs,
+          endpoints: data.endpoints ?? null,
+          clients: data.clients,
         });
         return;
       }
       const previousSeq = this.state.bridgeSeq;
       const patch: Partial<DioState> = { bridge: 'up', bridgeError: '', bridgeId: data.instanceId };
+      if (data.endpoints && JSON.stringify(data.endpoints) !== JSON.stringify(this.state.endpoints)) patch.endpoints = data.endpoints;
+      if (data.clients && JSON.stringify(data.clients) !== JSON.stringify(this.state.clients)) patch.clients = data.clients;
       if (data.channels === this.channelCount() && data.inputs.length === this.state.inputs.length && data.outputs.length === this.state.outputs.length) {
         if (data.inputs.some((value, i) => value !== this.state.inputs[i])) {
           const moved = data.inputs.flatMap((value, i) => (value !== this.state.inputs[i] ? [i] : []));
@@ -539,7 +561,7 @@ export class DigitalIoSimulator extends Simulator<DioState> {
 
   samplePayload() {
     return {
-      device_id: 'DIO-01',
+      device_id: 'RIO-01',
       channel: 'DI02',
       direction: 'input',
       from: 'OFF',

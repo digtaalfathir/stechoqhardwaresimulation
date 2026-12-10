@@ -923,7 +923,10 @@ async function main() {
   dio.applyConfig({ transport: 'MQTT' });
   dio.toggle('DI', 0);
   assert(dio.events[0].transport?.protocol === 'MQTT', 'the transport setting selects the frame builder');
-  assert(dio.events[0].transport?.summary.includes('stechoq/dio/DIO-01/events'), 'MQTT event frame uses the configured topic prefix');
+  assert(dio.events[0].transport?.summary.includes('stechoq/rio/RIO-01/events'), 'MQTT event frame uses the configured topic prefix');
+  assert(dio.meta.name === 'Remote I/O (Modbus)' && dio.meta.id === 'digital-io', 'Remote I/O keeps the digital-io id for old links');
+  assert(!/IoT Node|ESP32|W5500/.test(`${dio.meta.name} ${dio.meta.tagline}`), 'Remote I/O is not presented as the IoT Node');
+  assert(dio.configFields.find((f) => f.key === 'bridgeUrl')?.default === 'http://127.0.0.1:8205', 'the workspace looks for the bridge on 8205');
   assert(dio.transmission.sent === 0, 'MQTT is generated too');
 
   // --- digital i/o over REST really sends ---

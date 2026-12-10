@@ -171,7 +171,7 @@ const ART: Record<string, (p: Paint) => ReactNode> = {
       <path d="M266 52 C266 34, 150 30, 150 44" fill="none" stroke="#16a34a" strokeWidth="2.4" />
       <path d="M44 120 C44 174, 120 174, 120 156" fill="none" stroke="#e08a00" strokeWidth="2.4" />
       <path d="M276 140 C276 176, 196 176, 196 156" fill="none" stroke="#8d97a2" strokeWidth="2.4" />
-      {/* the box: ESP32 + W5500 behind a window */}
+      {/* the box: a Modbus TCP remote I/O coupler on its DIN rail */}
       <rect x="96" y="52" width="128" height="96" rx="6" fill={p.grey} stroke="#a6adb4" />
       <rect x="100" y="42" width="120" height="16" rx="2" fill="#2f6e47" />
       <rect x="100" y="142" width="120" height="16" rx="2" fill="#2f6e47" />
@@ -183,12 +183,16 @@ const ART: Record<string, (p: Paint) => ReactNode> = {
           <circle cx={110 + k * 16.6} cy="132" r="2.6" fill={k === 0 || k === 3 ? '#f59e0b' : '#9aa3ab'} />
         </g>
       ))}
-      <rect x="104" y="78" width="112" height="44" rx="3" fill="#1a2620" stroke="#5f6870" />
-      <rect x="109" y="83" width="50" height="34" rx="2" fill="#1d1f22" />
-      <rect x="130" y="89" width="22" height="22" rx="1" fill="#c9ced3" />
-      <rect x="166" y="83" width="45" height="34" rx="2" fill="#1b4f8f" />
-      <rect x="172" y="93" width="13" height="13" fill="#15181b" />
-      <rect x="192" y="88" width="17" height="24" rx="1" fill="#c4c9ce" />
+      <rect x="104" y="78" width="112" height="44" rx="3" fill="#2b3036" stroke="#5f6870" />
+      <rect x="110" y="85" width="42" height="5" rx="1" fill="#e8ecef" />
+      <rect x="110" y="94" width="30" height="4" rx="1" fill="#9aa5b1" />
+      <circle cx="166" cy="100" r="7" fill="#d7dce1" stroke="#7d868f" />
+      <circle cx="186" cy="100" r="7" fill="#d7dce1" stroke="#7d868f" />
+      <line x1="186" y1="100" x2="190" y2="95" stroke="#2b3036" strokeWidth="2" />
+      <line x1="166" y1="100" x2="166" y2="94" stroke="#2b3036" strokeWidth="2" />
+      <circle cx="205" cy="88" r="2.4" fill="#22c55e" />
+      <circle cx="205" cy="100" r="2.4" fill="#22c55e" />
+      <circle cx="205" cy="112" r="2.4" fill="#f59e0b" className="art-blink" />
       <path d="M224 100 C 250 100, 270 80, 320 80" fill="none" stroke="#2f6fd0" strokeWidth="4" strokeLinecap="round" />
       {/* a push button, a stack light, a motor */}
       <rect x="250" y="52" width="32" height="34" rx="4" fill="#c9ced4" stroke="#9aa2aa" />

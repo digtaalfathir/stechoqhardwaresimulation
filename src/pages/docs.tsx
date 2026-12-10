@@ -35,14 +35,14 @@ const TREE = `src/
 │   ├── core/            Simulator base class, shared types, wire builders
 │   ├── rfid/            RFID handheld + gate reader
 │   ├── nutrunner/       Tightening tool, Open Protocol telegrams
-│   ├── digital-io/      ESP32 + W5500 I/O box, Modbus ADUs
+│   ├── digital-io/      Remote I/O (Modbus), Modbus ADUs
 │   ├── plc/             MC Protocol PLC (socket side: public/mc-plc.mjs)
 │   └── registry.ts      The one place devices are registered
 ├── components/          Shared workspace, event stream, inspector, device art
 │   ├── handheld/        The MC3300 and the WMS RFID Suite app
 │   ├── gate/            The 8-antenna portal and the forklift
 │   ├── nutrunner/       The tightening station and its curve
-│   ├── dio/             The I/O box and its field devices
+│   ├── dio/             The Remote I/O and its field devices
 │   └── plc/             The Q-series rack and its decoders
 ├── pages/               Home, catalog, workspace, docs, about
 └── lib/                 Hash router, React binding, settings, i18n`;
@@ -108,7 +108,7 @@ export function DocsPage() {
                 <p>
                   {t(
                     'docs.lane.sent',
-                    'Both RFID readers, and the I/O box when its transport is REST, post their payload for real to the endpoint you configure and show the response: status, message and timing. A failure there is a real one — refused, unreachable, or blocked by CORS.',
+                    'Both RFID readers, and the Remote I/O when its transport is REST, post their payload for real to the endpoint you configure and show the response: status, message and timing. A failure there is a real one — refused, unreachable, or blocked by CORS.',
                   )}
                 </p>
               </div>
@@ -117,7 +117,7 @@ export function DocsPage() {
                 <p>
                   {t(
                     'docs.lane.bridge',
-                    'The PLC is a server your program connects to, and a page cannot accept a TCP connection. A single file served by this site, started with one click from the PLC workspace, listens for MC Protocol 3E on your machine and mirrors the registers to the page.',
+                    'The PLC and the Remote I/O are servers your program connects to, and a page cannot accept a TCP connection. A single file served by this site and started on your machine listens for MC Protocol 3E — or for Modbus TCP and MQTT — and mirrors the device to the page.',
                   )}
                 </p>
               </div>
@@ -126,7 +126,7 @@ export function DocsPage() {
                 <p>
                   {t(
                     'docs.lane.generated',
-                    'The nutrunner’s Open Protocol telegrams and raw TCP frames are generated for inspection. Digital I/O instead uses a local bridge that accepts real Modbus TCP and MQTT clients.',
+                    'The nutrunner’s Open Protocol telegrams and raw TCP frames are generated for inspection. The Remote I/O instead uses a local bridge that accepts real Modbus TCP and MQTT clients.',
                   )}
                 </p>
               </div>

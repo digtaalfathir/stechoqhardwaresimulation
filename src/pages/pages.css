@@ -447,11 +447,6 @@ a.dcard:hover {
   background: var(--warn-bg);
   border-color: var(--warn-line);
 }
-.reach-mixed {
-  color: var(--ink-2);
-  background: var(--panel);
-  border-color: var(--line-strong);
-}
 
 /* --- planned --------------------------------------------------------------- */
 

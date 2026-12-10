@@ -1,5 +1,5 @@
 /* ============================================================================
-   Digital I/O workspace: the ESP32 + W5500 box on its DIN rail with the field
+   Remote I/O (Modbus) workspace: the Modbus TCP coupler on its DIN rail with the field
    devices wired to it, the Modbus process image and the last frame, then a
    table per direction. The scene is an SVG scaled to fit.
    ========================================================================== */
@@ -44,6 +44,46 @@
 .dio-guide {
   margin-bottom: 12px;
   overflow: hidden;
+}
+.dio-guide-start {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--warn-bg);
+}
+.dio-guide-start h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.dio-guide-start p {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.dio-guide-cmd {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.dio-guide-cmd code {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  font: 11.5px/1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .dio-guide-cmd {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .dio-guide-cmd .muted {
+    grid-column: 1 / -1;
+  }
 }
 .dio-guide-tabs {
   display: flex;
@@ -182,6 +222,15 @@
 }
 .dio-mono.light {
   fill: #dfe5ea;
+}
+.dio-mono.face {
+  font-size: 7.5px;
+  font-weight: 700;
+  fill: #e8ecef;
+}
+.dio-mono.face.dim {
+  font-weight: 400;
+  fill: #9aa5b1;
 }
 .dio-mono.lan {
   fill: #2f5c9e;

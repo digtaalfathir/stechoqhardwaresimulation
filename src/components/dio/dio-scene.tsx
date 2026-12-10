@@ -72,9 +72,9 @@ function channelProps(sim: DigitalIoSimulator, kind: ChannelKind, i: number, mom
 }
 
 /**
- * The I/O box on its DIN rail: an ESP32 and a W5500 Ethernet module behind a
- * window, inputs on the top terminal block, outputs on the bottom one, with
- * the sensors and the loads wired to them.
+ * The remote I/O on its DIN rail: a Modbus TCP coupler faceplate (unit
+ * address switches, status LEDs), inputs on the top terminal block, outputs
+ * on the bottom one, with the sensors and the loads wired to them.
  */
 export function DioScene({ sim }: { sim: DigitalIoSimulator }) {
   const t = useT();
@@ -338,8 +338,6 @@ function IoBox({
   );
   const wx = modX + 12;
   const ww = modW - 24;
-  const esp = wx + 8;
-  const eth = wx + ww - 72;
   return (
     <g>
       <rect x={modX} y={202} width={modW} height={156} rx={6} fill="url(#dio-body)" stroke="#a6adb4" />
@@ -380,45 +378,43 @@ function IoBox({
         </g>
       ))}
 
-      {/* window: the ESP32 and the W5500 inside */}
-      <rect x={wx} y={262} width={ww} height={58} rx={3} fill="#1a2620" stroke="#5f6870" />
-      <g>
-        <rect x={esp} y={268} width={84} height={46} rx={2} fill="#1d1f22" />
-        {Array.from({ length: 12 }, (_, k) => (
+      {/* faceplate: a generic Modbus TCP coupler — unit address switches and status LEDs */}
+      <rect x={wx} y={262} width={ww} height={58} rx={3} fill="#2b3036" stroke="#5f6870" />
+      <text x={wx + 8} y={278} className="dio-mono face">
+        MODBUS TCP
+      </text>
+      <text x={wx + 8} y={290} className="dio-mono face dim">
+        REMOTE I/O
+      </text>
+      <text x={wx + 8} y={312} className="dio-mono face dim">
+        UNIT 01
+      </text>
+      {[0, 1].map((k) => {
+        const cx = wx + ww / 2 - 6 + k * 26;
+        return (
           <g key={k}>
-            <circle cx={esp + 6 + k * 6.6} cy={271} r={1.1} fill="#c9a227" />
-            <circle cx={esp + 6 + k * 6.6} cy={311} r={1.1} fill="#c9a227" />
+            <circle cx={cx} cy={287} r={8} fill="#d7dce1" stroke="#7d868f" />
+            <line x1={cx} y1={287} x2={cx} y2={280} stroke="#2b3036" strokeWidth={2} transform={`rotate(${k * 36} ${cx} 287)`} />
+            <text x={cx} y={309} className="dio-mono face dim" textAnchor="middle">
+              {k ? '×1' : '×10'}
+            </text>
           </g>
-        ))}
-        <rect x={esp - 3} y={285} width={10} height={10} rx={1} fill="#b8bec4" />
-        <rect x={esp + 38} y={275} width={30} height={30} rx={1} fill="#c9ced3" stroke="#8d969f" strokeWidth={0.6} />
-        <text x={esp + 53} y={293} className="dio-mono chip" textAnchor="middle">
-          ESP32
-        </text>
-        <path d={`M${esp + 71} 278 h8 v4 h-6 v4 h6 v4 h-6 v4 h6 v4 h-8`} stroke="#c9a227" strokeWidth={1} fill="none" />
-        <circle cx={esp + 18} cy={302} r={1.8} fill={online ? '#ef4444' : '#5a2a28'} />
-      </g>
-      {ww > 170 &&
-        ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6'].map((c, k) => (
-          <path
-            key={c}
-            d={`M${esp + 84} ${280 + k * 6} C${esp + 100} ${280 + k * 6},${eth - 16} ${282 + k * 6},${eth} ${282 + k * 6}`}
-            stroke={c}
-            strokeWidth={1.2}
-            fill="none"
-          />
-        ))}
-      <g>
-        <rect x={eth} y={268} width={64} height={46} rx={2} fill="#1b4f8f" />
-        <rect x={eth + 8} y={281} width={20} height={20} fill="#15181b" />
-        <text x={eth + 18} y={293} className="dio-mono chip light" textAnchor="middle">
-          W5500
-        </text>
-        <rect x={eth + 40} y={274} width={24} height={34} rx={1} fill="#c4c9ce" stroke="#7d868f" strokeWidth={0.6} />
-        <rect x={eth + 44} y={283} width={16} height={14} fill="#23282d" />
-        <circle cx={eth + 46} cy={277} r={1.6} fill={online ? '#22c55e' : '#58625b'} />
-        <circle cx={eth + 58} cy={277} r={1.6} fill={online ? '#f59e0b' : '#6b5a3a'} className={online ? 'dio-blink' : undefined} />
-      </g>
+        );
+      })}
+      {(
+        [
+          ['MS', online, '#22c55e'],
+          ['NS', online, '#22c55e'],
+          ['ACT', online, '#f59e0b'],
+        ] as const
+      ).map(([name, on, c], k) => (
+        <g key={name} className={name === 'ACT' && on ? 'dio-blink' : undefined}>
+          <circle cx={wx + ww - 32} cy={273 + k * 14} r={2.8} fill={on ? c : '#5f6870'} />
+          <text x={wx + ww - 26} y={276 + k * 14} className="dio-mono face dim">
+            {name}
+          </text>
+        </g>
+      ))}
       <rect x={wx} y={262} width={ww} height={58} rx={3} fill="url(#dio-glass)" />
 
       {st.outputs.map((_, i) => (

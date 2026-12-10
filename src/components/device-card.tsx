@@ -6,13 +6,13 @@ import { DeviceArt } from './device-art';
 import { Icon } from './icon';
 
 /** How a device's traffic leaves the browser — the honest answer, per device. */
-export type Reach = 'sent' | 'bridge' | 'generated' | 'mixed';
+export type Reach = 'sent' | 'bridge' | 'generated';
 
 export const REACH: Record<string, Reach> = {
   'rfid-handheld': 'sent',
   'rfid-reader': 'sent',
   nutrunner: 'generated',
-  'digital-io': 'mixed',
+  'digital-io': 'bridge',
   plc: 'bridge',
 };
 
@@ -21,7 +21,6 @@ export const reachLabel = (r: Reach, t: Translate) =>
     sent: t('reach.sent', 'Really sent'),
     bridge: t('reach.bridge', 'Local bridge'),
     generated: t('reach.generated', 'Generated'),
-    mixed: t('reach.mixed', 'REST sent · frames generated'),
   })[r];
 
 /** Three things you can do with each device, shown on its card. */
@@ -43,7 +42,7 @@ export const highlights = (id: string, t: Translate): string[] =>
       t('hl.nr.3', 'Live torque curve and MID 0061 split field by field'),
     ],
     'digital-io': [
-      t('hl.io.1', 'ESP32 + W5500 box wired to sensors and actuators'),
+      t('hl.io.1', 'Modbus TCP remote I/O wired to sensors and actuators'),
       t('hl.io.2', '4, 8 or 16 channels; push buttons act while held'),
       t('hl.io.3', 'Modbus process image and every frame, byte by byte'),
     ],

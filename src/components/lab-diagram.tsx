@@ -18,7 +18,7 @@ const SHORT: Record<string, string> = {
   'rfid-handheld': 'RFID Handheld',
   'rfid-reader': 'RFID Gate',
   nutrunner: 'Nutrunner',
-  'digital-io': 'Digital I/O',
+  'digital-io': 'Remote I/O',
   plc: 'PLC · MC Protocol',
 };
 

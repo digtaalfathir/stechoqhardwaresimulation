@@ -9,7 +9,7 @@ const steps = (t: Translate) => [
   {
     icon: 'grid',
     title: t('step.choose.title', 'Choose a device'),
-    text: t('step.choose.text', 'Pick the hardware your software talks to: a handheld, a gate, a tool, an I/O box or a PLC.'),
+    text: t('step.choose.text', 'Pick the hardware your software talks to: a handheld, a gate, a tool, a remote I/O or a PLC.'),
   },
   {
     icon: 'wrench',
@@ -83,13 +83,13 @@ const lanes = (t: Translate): { reach: Reach; title: string; text: string; how: 
   {
     reach: 'bridge',
     title: t('lane.bridge.title', 'Local bridge'),
-    text: t('lane.bridge.text', 'The PLC needs a socket a page cannot open, so one small file started with one click serves MC Protocol on your machine.'),
+    text: t('lane.bridge.text', 'The PLC and the Remote I/O need sockets a page cannot open, so a small file started on your machine serves MC Protocol, Modbus TCP and MQTT.'),
     how: t('lane.bridge.how', 'your program → localhost → page'),
   },
   {
     reach: 'generated',
     title: t('lane.generated.title', 'Generated for inspection'),
-    text: t('lane.generated.text', 'Open Protocol, Modbus TCP and MQTT are built byte-accurate and decoded on screen, ready to check your parser against.'),
+    text: t('lane.generated.text', 'Open Protocol telegrams are built byte-accurate and decoded on screen, ready to check your parser against.'),
     how: t('lane.generated.how', 'frame → decoder'),
   },
 ];
@@ -97,7 +97,7 @@ const lanes = (t: Translate): { reach: Reach; title: string; text: string; how: 
 export function HomePage() {
   const t = useT();
   const inLane = (r: Reach) =>
-    simulators.filter((s) => REACH[s.meta.id] === r || (REACH[s.meta.id] === 'mixed' && r !== 'bridge'));
+    simulators.filter((s) => REACH[s.meta.id] === r);
 
   return (
     <>
@@ -111,7 +111,7 @@ export function HomePage() {
             <p className="hero-lede">
               {t(
                 'home.lede',
-                'RFID handhelds and gates, a nutrunner, an I/O box and a PLC — drawn as the real thing, behaving like the real thing, and talking to your software the way the real thing does.',
+                'RFID handhelds and gates, a nutrunner, a remote I/O and a PLC — drawn as the real thing, behaving like the real thing, and talking to your software the way the real thing does.',
               )}
             </p>
             <div className="hero-actions">
@@ -195,13 +195,7 @@ export function HomePage() {
                   {inLane(l.reach).map((s) => (
                     <li key={s.meta.id}>
                       <a href={href(`/simulators/${s.meta.id}`)}>{s.meta.name}</a>
-                      <span>
-                        {l.reach === 'sent' && s.meta.id === 'digital-io'
-                          ? 'REST'
-                          : l.reach === 'generated' && s.meta.id === 'digital-io'
-                            ? 'Modbus · MQTT'
-                            : s.meta.protocols[0]}
-                      </span>
+                      <span>{s.meta.protocols[0]}</span>
                     </li>
                   ))}
                 </ul>

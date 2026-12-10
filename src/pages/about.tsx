@@ -74,7 +74,7 @@ export function AboutPage() {
           </div>
           <ol className="roadmap">
             {[
-              t('about.roadmap.1b', 'Live transports for Modbus TCP and Open Protocol through the same local bridge as the PLC.'),
+              t('about.roadmap.1b', 'Live Open Protocol for the nutrunner through a local bridge, as the PLC and the Remote I/O already do.'),
               t('about.roadmap.3', 'Persistent simulation sessions and shareable device setups.'),
               t('about.roadmap.4', 'Shared sessions, so a team can drive one simulated line together.'),
               t('about.roadmap.5', 'Scripted scenarios for regression and load testing.'),

@@ -11,7 +11,7 @@ dependencies at all.
 | Command                | What it does                                 |
 | ---------------------- | -------------------------------------------- |
 | `npm run dev`        | Dev server with HMR                          |
-| `npm run dio-bridge` | Local REST, Modbus TCP and MQTT I/O server   |
+| `npm run remote-io-bridge` | Remote I/O bridge: HTTP 8205, Modbus TCP 1502, MQTT 1884 (`dio-bridge` is an alias) |
 | `npm run build`      | Typecheck, then build to `dist/`           |
 | `npm run check`      | Headless self-check of the simulation engine |
 | `npm run preview`    | Serve the production build locally           |
@@ -36,7 +36,7 @@ are needed and deep links survive a hard refresh. There is no backend: the app i
 | RFID Handheld Scanner       | `rfid-handheld` | REST — really sent                               |
 | RFID Reader (fixed gate)    | `rfid-reader`   | REST — really sent                               |
 | Nutrunner / Tightening Tool | `nutrunner`     | Open Protocol — telegrams generated              |
-| IoT Node (Digital I/O Controller) | `digital-io` | REST, Modbus TCP and MQTT — local bridge         |
+| Remote I/O (Modbus)         | `digital-io`    | Modbus TCP, MQTT and REST — local bridge          |
 | PLC (MC Protocol)           | `plc`           | MC Protocol 3E — really served, via local bridge |
 
 Everything that speaks REST — both RFID readers, and the I/O block when its transport is REST —
@@ -103,38 +103,44 @@ does. Beside it the torque × angle curve is drawn live inside its acceptance wi
 curve faint behind it; under it, the last results and the latest MID 0061 split field by field. The
 station is in [src/components/nutrunner/](src/components/nutrunner/).
 
-The digital I/O is an **ESP32 + W5500 box on a DIN rail**, the boards visible behind its window,
-with the field wired to it: start and stop buttons, a proximity sensor, a photo-eye, a limit switch,
-a door switch, a selector and an E-stop on the inputs; a stack light, a solenoid valve, a buzzer, a
-pilot lamp, a motor and a relay on the outputs. Clicking a device switches its channel (push
-buttons only while held); 4, 8 or 16 channels redraw the box and the field. Beside it the **process
+The **Remote I/O (Modbus)** is a generic remote I/O for practising Modbus — a Modbus TCP coupler on
+a DIN rail with 4, 8 or 16 digital inputs and outputs, the kind of module any SCADA or PLC polls. It
+is **not the IoT Node**: the IoT Node is a client that pushes telemetry to a server and waits for an
+acknowledgement, while this module is a server that waits to be read. The id stays `digital-io` so
+older links keep working.
+
+The field is wired to it: start and stop buttons, a proximity sensor, a photo-eye, a limit switch, a
+door switch, a selector and an E-stop on the inputs; a stack light, a solenoid valve, a buzzer, a
+pilot lamp, a motor and a relay on the outputs. Clicking a device switches its channel (push buttons
+only while held); 4, 8 or 16 channels redraw the module and the field. Beside it the **process
 image** shows both Modbus bit tables with their words, and the last frame byte for byte — the FC02
 reply, the FC05 write or the FC15 write — split into MBAP header and PDU. Under it, one table per
 direction with addresses, a comment per channel (kept in this browser), change counts and times.
-The local bridge is started separately from the Vite app:
 
-```powershell
-npm run dio-bridge
+The network side is [public/remote-io-bridge.mjs](public/remote-io-bridge.mjs): one file, Node
+built-ins only (its MQTT broker is a small MQTT 3.1.1 implementation, not a package), served by the
+site itself like the PLC bridge. Start it next to the app:
+
+```sh
+npm run remote-io-bridge                 # from this repository
+node remote-io-bridge.mjs                # the file downloaded from /remote-io-bridge.mjs
+node remote-io-bridge.mjs --http-port 8305 --modbus-port 1503 --mqtt-port 1885
 ```
 
-In another terminal, run `npm run dev` and open the Digital I/O workspace. The bridge binds to
-`127.0.0.1` and shares one I/O image between all three protocols:
+Every listener binds to `127.0.0.1` only. The ports stay clear of the IoT Node practice server (MQTT
+1883) and the IoT Node bridge (8202); each can also be set with `RIO_HTTP_PORT`, `RIO_MODBUS_PORT` and
+`RIO_MQTT_PORT`. The workspace finds the bridge at `http://127.0.0.1:8205`, shares one I/O image
+across all three protocols, and its connection guide shows the ports the bridge actually reports:
 
-The workspace includes a connection guide with client settings and examples for REST, Modbus TCP,
-and MQTT. Select a protocol tab to show the matching instructions.
+| Protocol   | Local connection                     | Usage |
+| ---------- | ------------------------------------ | ----- |
+| Modbus TCP | `127.0.0.1:1502`, Unit ID `1`        | FC02 reads DIs; FC01 reads DO coils; FC05 / FC15 write DO coils. Wire addresses are zero-based (`DI01` / `DO01` = offset `0`); the UI's 10001 / 00001 labels are human-readable references. Other function codes answer exception 01. |
+| MQTT       | `127.0.0.1:1884`                     | Subscribe to `stechoq/rio/RIO-01/#`: `/state` (retained) and `/events`; publish `{ "channel": "DI01", "value": 1 }` to `/inputs/set`, or a DO command to `/outputs/set`. QoS 0 delivery, retained messages, last will; no authentication. |
+| REST       | `http://127.0.0.1:8205/api/io/state` | `GET` the current state; `POST` `{ "channel": "DI01", "value": 1 }` to `/api/io/inputs`, or the equivalent `DO01` command to `/api/io/outputs`. |
 
-| Protocol   | Local connection                       | Usage                                                                                                                                                                                             |
-| ---------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| REST       | `http://127.0.0.1:8202/api/io/state` | `GET` the current state; `POST` `{ "channel": "DI01", "value": 1 }` to `/api/io/inputs`, or the equivalent `DO01` command to `/api/io/outputs`.                                       |
-| Modbus TCP | `127.0.0.1:1502`, Unit ID `1`      | FC02 reads DIs; FC01 reads DO coils; FC05 / FC15 write DO coils. Wire addresses are zero-based (`DI01` / `DO01` = offset `0`); the UI's 10001 / 00001 labels are human-readable references. |
-| MQTT       | `127.0.0.1:1883`                     | Subscribe to `stechoq/dio/DIO-01/state` and `/events`; publish `{ "channel": "DI01", "value": 1 }` to `/inputs/set`, or a DO command to `/outputs/set`.                                 |
-
-MQTT state is retained. The embedded broker has no authentication and is intentionally bound to
-loopback for local development; do not expose these ports to a network. The workspace polls the
-bridge and displays actual Modbus requests and MQTT commands from local clients. REST is available
-both for the workspace's change notifications and for clients reading or setting channels. The box
-is in [src/components/dio/](src/components/dio/), and the bridge is
-[public/digital-io-bridge.mjs](public/digital-io-bridge.mjs).
+The broker has no authentication, which is why nothing binds beyond loopback; do not forward these
+ports to a network. The workspace polls the bridge and shows the real Modbus requests and MQTT
+commands from local clients. The module is drawn in [src/components/dio/](src/components/dio/).
 
 The PLC is the one device a browser cannot be on its own: an acquisition program *connects to* a
 PLC, and a page can neither accept a TCP connection nor start a program on the visitor's machine. So
@@ -197,7 +203,7 @@ src/
 │   ├── core/            Simulator base class, shared types, wire builders
 │   ├── rfid/            RFID handheld + gate reader, master data
 │   ├── nutrunner/       Tightening tool
-│   ├── digital-io/      Digital I/O box (ESP32 + W5500)
+│   ├── digital-io/      Remote I/O (Modbus) — socket side: public/remote-io-bridge.mjs
 │   ├── plc/             MC Protocol PLC (socket side: public/mc-plc.mjs)
 │   ├── registry.ts      The one place devices are registered
 │   └── engine.check.ts  npm run check
@@ -205,7 +211,7 @@ src/
 │   ├── handheld/        The MC33 device, its tag bench and the WMS RFID Suite app
 │   ├── gate/            The isometric 8-antenna gate and the forklift going through
 │   ├── nutrunner/       The tightening station, the torque curve and the MID 0061 decoder
-│   ├── dio/             The ESP32 + W5500 box, its field devices and the Modbus process image
+│   ├── dio/             The Remote I/O module, its field devices and the Modbus process image
 │   └── plc/             The Q-series rack, the device monitor and the frame decoder
 ├── pages/               Home, explorer, workspace, docs, about
 ├── lib/                 Hash router, React binding, settings store, i18n
@@ -248,7 +254,7 @@ export class ConveyorSimulator extends Simulator<ConveyorState> {
 }
 ```
 
-A device that needs a purpose-built view (as the handheld, gate, nutrunner, digital I/O and PLC
+A device that needs a purpose-built view (as the handheld, gate, nutrunner, Remote I/O and PLC
 do) gets a folder under `src/components/` and a branch in `workspace.tsx`. Everything else stays
 generic.
 
@@ -257,6 +263,6 @@ Devices that need a new protocol view add a builder returning a `TransportFrame`
 
 ## Dependencies
 
-React, Vite, TypeScript, esbuild and Aedes for the embedded MQTT broker. No router, no state library,
-no UI kit, no icon package — hash routing, `useSyncExternalStore`, hand-written CSS and inline SVG
-cover it.
+React, Vite, TypeScript, esbuild. No router, no state library, no UI kit, no icon package — hash
+routing, `useSyncExternalStore`, hand-written CSS and inline SVG cover it. The bridges in `public/`
+use Node built-ins only, so each runs as one downloaded file.
