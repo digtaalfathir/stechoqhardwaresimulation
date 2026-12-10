@@ -11,8 +11,8 @@ const BOT = 370;
 const IN_Y = 30;
 const OUT_Y = 420;
 
-type InKind = 'start' | 'stop' | 'prox' | 'eye' | 'limit' | 'door' | 'sel' | 'estop';
-type OutKind = 'valve' | 'buzzer' | 'lamp' | 'motor' | 'relay';
+export type InKind = 'start' | 'stop' | 'prox' | 'eye' | 'limit' | 'door' | 'sel' | 'estop';
+export type OutKind = 'valve' | 'buzzer' | 'lamp' | 'motor' | 'relay';
 
 /** What is wired to each input, by channel, repeating past eight. */
 const INPUTS: { kind: InKind; name: string; momentary?: boolean }[] = [
@@ -272,7 +272,7 @@ export function DioScene({ sim }: { sim: DigitalIoSimulator }) {
   );
 }
 
-function Defs() {
+export function Defs() {
   return (
     <defs>
       <linearGradient id="dio-rail" x1="0" y1="0" x2="0" y2="1">
@@ -458,7 +458,7 @@ function Tower({ sim, on }: { sim: DigitalIoSimulator; on: boolean[] }) {
   );
 }
 
-function inputArt(kind: InKind, on: boolean): ReactNode {
+export function inputArt(kind: InKind, on: boolean): ReactNode {
   const station = <rect x={-26} y={22} width={52} height={62} rx={4} fill="#c9ced4" stroke="#9aa2aa" />;
   switch (kind) {
     case 'start':
@@ -544,7 +544,7 @@ function inputArt(kind: InKind, on: boolean): ReactNode {
   }
 }
 
-function outputArt(kind: OutKind, on: boolean): ReactNode {
+export function outputArt(kind: OutKind, on: boolean): ReactNode {
   switch (kind) {
     case 'valve':
       return (

@@ -1,0 +1,749 @@
+/* ============================================================================
+   IoT Node workspace: the node and its field, how its messages are doing,
+   config.json, the analog inputs and the send log. The scene scales to fit.
+   ========================================================================== */
+
+.iot-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 9px 14px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+}
+.iot-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+.iot-dot.on {
+  background: #17a55f;
+  box-shadow: 0 0 0 4px rgba(23, 165, 95, 0.18);
+}
+.iot-dot.off {
+  background: #e8901f;
+  box-shadow: 0 0 0 4px rgba(232, 144, 31, 0.18);
+}
+.iot-kv {
+  white-space: nowrap;
+}
+.iot-kv b {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+/* The one thing that must never be missed: practice timing is not hardware timing. */
+.iot-fast {
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: #b42318;
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.iot-start {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+}
+.iot-start h3 {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+}
+.iot-start p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.iot-cmd {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.iot-cmd code {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  font: 11.5px/1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.iot-top,
+.iot-mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+  align-items: start;
+}
+.iot-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .iot-top,
+  .iot-mid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- scene ------------------------------------------------------------------ */
+
+.iot-scene-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.iot-stage-box {
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  background: #eef1f4;
+}
+.iot-stage {
+  display: block;
+  flex: none;
+  user-select: none;
+  font-family: var(--sans);
+}
+.iot-wall {
+  fill: #eef1f4;
+}
+.iot-plate {
+  fill: #dce1e6;
+  stroke: #c3cad1;
+}
+.iot-mono {
+  font-family: var(--mono);
+  font-size: 9px;
+  fill: #56606a;
+}
+.iot-mono.tiny {
+  font-size: 7.5px;
+}
+.iot-mono.small {
+  font-size: 8px;
+}
+.iot-mono.num {
+  font-size: 8px;
+}
+.iot-mono.id {
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: #2b3036;
+}
+.iot-mono.chip {
+  font-size: 6.5px;
+  font-weight: 700;
+  fill: #3a4148;
+}
+.iot-mono.light {
+  fill: #dfe5ea;
+}
+.iot-mono.lan {
+  fill: #2f5c9e;
+}
+.iot-mono.bad {
+  fill: #c62828;
+  font-weight: 700;
+}
+.iot-label text {
+  text-anchor: middle;
+}
+.iot-label .ch {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  fill: #4a525c;
+}
+.iot-label .ch.on {
+  fill: #0d7a4c;
+}
+.iot-label .name {
+  font-size: 9px;
+  fill: #78818d;
+}
+.iot-empty .ch {
+  fill: #a7afb8;
+}
+.iot-wire path {
+  fill: none;
+  stroke: #8d97a2;
+  stroke-width: 2.4;
+}
+.iot-wire.on.di path {
+  stroke: #169a52;
+}
+.iot-wire.on.do path {
+  stroke: #e08a00;
+}
+.iot-wire .glow {
+  stroke-width: 7 !important;
+  opacity: 0.25;
+}
+.iot-cable {
+  fill: none;
+  stroke: #3a4048;
+  stroke-width: 2.4;
+}
+.iot-cable.thin {
+  stroke-width: 1.6;
+  stroke: #6b747d;
+}
+.iot-lan {
+  fill: none;
+  stroke: #9aa9bd;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.iot-lan.active {
+  stroke: #2f6fd0;
+}
+.iot-wifi .arc {
+  fill: none;
+  stroke: #b8c0c8;
+  stroke-width: 2;
+}
+.iot-wifi.on .arc {
+  stroke: #7aa7e0;
+}
+.iot-wifi.on .arc.active {
+  stroke: #2f6fd0;
+}
+.iot-missing {
+  opacity: 0.5;
+}
+.iot-dev {
+  cursor: pointer;
+  outline: none;
+}
+.iot-dev .hit {
+  fill: transparent;
+}
+.iot-dev:hover .hit {
+  fill: rgba(15, 76, 129, 0.06);
+}
+.iot-dev:focus-visible .hit {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.iot-out {
+  cursor: not-allowed;
+}
+.iot-blink {
+  animation: iot-toggle 1s steps(2, start) infinite;
+}
+
+/* RUN: boot 100 ms, network up 1000 ms, waiting solid; TX = 3 × (80 on, 80 off). */
+.iot-led {
+  stroke: #6c757e;
+  stroke-width: 0.6;
+  fill: #9aa3ab;
+}
+.iot-led.run {
+  fill: #22c55e;
+}
+.iot-led.run.boot {
+  animation: iot-run 200ms step-end infinite;
+}
+.iot-led.run.cloud {
+  animation: iot-run 2000ms step-end infinite;
+}
+.iot-led.run.wait {
+  fill: #22c55e;
+}
+.iot-led.tx {
+  animation: iot-tx 160ms step-end 3 forwards;
+}
+@keyframes iot-run {
+  0% {
+    fill: #22c55e;
+  }
+  50% {
+    fill: #9aa3ab;
+  }
+}
+@keyframes iot-tx {
+  0% {
+    fill: #22c55e;
+    opacity: 1;
+  }
+  50% {
+    fill: #9aa3ab;
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* ERR: n blinks of 150 ms on after 150 ms off, then 1200 ms dark. */
+.iot-led.err.e1 {
+  animation: iot-err1 1500ms step-end infinite;
+}
+.iot-led.err.e2 {
+  animation: iot-err2 1800ms step-end infinite;
+}
+.iot-led.err.e3 {
+  animation: iot-err3 2100ms step-end infinite;
+}
+@keyframes iot-err1 {
+  0% { fill: #9aa3ab; }
+  10% { fill: #ef4444; }
+  20% { fill: #9aa3ab; }
+}
+@keyframes iot-err2 {
+  0% { fill: #9aa3ab; }
+  8.33% { fill: #ef4444; }
+  16.67% { fill: #9aa3ab; }
+  25% { fill: #ef4444; }
+  33.33% { fill: #9aa3ab; }
+}
+@keyframes iot-err3 {
+  0% { fill: #9aa3ab; }
+  7.14% { fill: #ef4444; }
+  14.29% { fill: #9aa3ab; }
+  21.43% { fill: #ef4444; }
+  28.57% { fill: #9aa3ab; }
+  35.71% { fill: #ef4444; }
+  42.86% { fill: #9aa3ab; }
+}
+@keyframes iot-toggle {
+  to {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .iot-blink {
+    animation: none;
+  }
+}
+
+.iot-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.iot-strip small {
+  font-size: 12px;
+}
+.iot-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+:root[data-theme='dark'] .iot-stage-box,
+:root[data-theme='dark'] .iot-wall {
+  background: #1f252d;
+  fill: #1f252d;
+}
+:root[data-theme='dark'] .iot-plate {
+  fill: #2a313a;
+  stroke: #3a434e;
+}
+:root[data-theme='dark'] .iot-label .ch {
+  fill: #c3ccd6;
+}
+:root[data-theme='dark'] .iot-label .ch.on {
+  fill: #52c98d;
+}
+:root[data-theme='dark'] .iot-label .name,
+:root[data-theme='dark'] .iot-empty .ch {
+  fill: #8d98a6;
+}
+:root[data-theme='dark'] .iot-mono.lan {
+  fill: #6db4f2;
+}
+
+/* --- side panels -------------------------------------------------------------- */
+
+.iot-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 14px 0;
+}
+.iot-facts dt {
+  font-size: 11px;
+  color: var(--ink-3);
+}
+.iot-facts dd {
+  margin: 0;
+  font: 600 14px var(--mono);
+}
+.iot-txstate {
+  margin: 10px 14px 12px;
+  padding: 7px 10px;
+  border-radius: 4px;
+  font-size: 12.5px;
+  background: var(--panel-sunken);
+  border: 1px solid var(--line);
+}
+.iot-txstate.wait {
+  background: var(--active-bg);
+  border-color: var(--active-line);
+}
+.iot-warn {
+  margin: 0 14px 12px;
+  padding: 7px 10px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-bg);
+  font-size: 12px;
+}
+.iot-note {
+  font-size: 11.5px;
+}
+.iot-network .iot-note,
+.iot-faults .iot-note {
+  margin: 0 14px 12px;
+}
+.iot-leds {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.iot-ledchip {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #9aa3ab;
+}
+.iot-ledchip.run.wait,
+.iot-ledchip.run.cloud,
+.iot-ledchip.run.boot {
+  background: #22c55e;
+}
+.iot-ledchip.err.e1,
+.iot-ledchip.err.e2,
+.iot-ledchip.err.e3 {
+  background: #ef4444;
+}
+.iot-links {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.iot-links .chip {
+  margin-left: 4px;
+}
+.iot-fault-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+}
+.iot-fault {
+  font: inherit;
+  font-size: 12px;
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.iot-fault.on {
+  background: var(--error-bg);
+  border-color: var(--error-line);
+  color: var(--error);
+  font-weight: 600;
+}
+
+/* --- config.json ---------------------------------------------------------------- */
+
+.iot-config-body {
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+}
+.iot-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+}
+.iot-form fieldset {
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.iot-form legend {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 0 4px;
+}
+.iot-field {
+  display: grid;
+  gap: 2px;
+  font-size: 11.5px;
+}
+.iot-field span {
+  font-family: var(--mono);
+  color: var(--ink-3);
+}
+.iot-field input,
+.iot-field select,
+.iot-rule select,
+.iot-rule input,
+.iot-table select,
+.iot-table input {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 4px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  min-width: 0;
+}
+.iot-field.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.iot-rules {
+  grid-column: 1 / -1;
+}
+.iot-rule {
+  display: grid;
+  grid-template-columns: 28px 80px minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+.iot-rule b {
+  font-family: var(--mono);
+}
+.iot-json {
+  width: 100%;
+  min-height: 320px;
+  font: 12px/1.5 var(--mono);
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel-sunken);
+  color: var(--ink);
+  resize: vertical;
+}
+.iot-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.iot-notes li {
+  padding: 6px 10px;
+  border-left: 3px solid var(--warn);
+  background: var(--warn-bg);
+  font-size: 12px;
+}
+.iot-notes li.info {
+  border-left-color: var(--active);
+  background: var(--active-bg);
+}
+.iot-config-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+/* --- analog, wiring, log, guide -------------------------------------------------------- */
+
+.iot-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.iot-table th {
+  text-align: left;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-alt);
+  white-space: nowrap;
+}
+.iot-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.iot-table td.mono {
+  font-family: var(--mono);
+}
+.iot-analog .iot-table input {
+  width: 64px;
+}
+.iot-env {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  padding: 10px 14px 12px;
+}
+.iot-env .iot-field input {
+  width: 110px;
+}
+.iot-wiring-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  padding: 10px 14px 12px;
+}
+.iot-wire-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+.iot-wire-row b {
+  font-family: var(--mono);
+}
+.iot-wire-row.on b {
+  color: var(--ok);
+}
+.iot-wire-row select {
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  min-width: 0;
+}
+.iot-log {
+  margin-bottom: 12px;
+}
+.iot-logtable tbody tr {
+  cursor: pointer;
+}
+.iot-logtable tr.ok td:first-child {
+  box-shadow: inset 3px 0 0 var(--ok);
+}
+.iot-logtable tr.bad td:first-child {
+  box-shadow: inset 3px 0 0 var(--warn);
+}
+.iot-detail {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.iot-pill {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+}
+.iot-pill.ok {
+  color: var(--ok);
+  background: var(--ok-bg);
+  border-color: var(--ok-line);
+}
+.iot-pill.bad {
+  color: var(--warn);
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+}
+.iot-expand pre {
+  margin: 4px 0;
+  padding: 8px;
+  background: var(--panel-sunken);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 11.5px/1.5 var(--mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.iot-expand pre.resp {
+  border-left: 3px solid var(--ok);
+}
+.iot-guide {
+  margin-bottom: 12px;
+}
+.iot-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.iot-tabs button {
+  font: inherit;
+  font-size: 12px;
+  font-family: var(--mono);
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.iot-tabs button[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.iot-guide-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 12px 20px;
+  padding: 12px 14px;
+}
+.iot-guide-body h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.iot-guide-body p {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.iot-code {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  background: var(--panel-sunken);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 11.5px/1.5 var(--mono);
+}
+@media (max-width: 640px) {
+  .iot-cmd {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .iot-cmd .muted {
+    grid-column: 1 / -1;
+  }
+}

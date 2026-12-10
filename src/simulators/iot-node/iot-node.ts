@@ -229,7 +229,7 @@ const iso = () => new Date().toISOString();
 const DEVICE_LABEL: Record<FieldDevice, string> = {
   none: '—',
   button: 'Push button',
-  switch: 'Switch',
+  switch: 'Door switch',
   prox: 'Proximity sensor',
   eye: 'Photo-eye',
   limit: 'Limit switch',
@@ -510,8 +510,11 @@ export class IotNodeSimulator extends Simulator<IotState> {
     this.acquire(t);
     this.networkWatch();
     this.transmit();
-    this.notify();
+    // The loop runs every 50 ms; the view only needs ~5 frames a second (inputs re-render at once).
+    if (++this.tickCount % 4 === 0) this.notify();
   }
+
+  private tickCount = 0;
 
   /** STM32 App_BackgroundSensors: raw native inputs, debounced 500 ms. */
   private sampleInputs(t: number) {
