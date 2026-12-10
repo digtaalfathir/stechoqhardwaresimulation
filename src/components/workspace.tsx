@@ -24,6 +24,8 @@ import { IotNodeSimulator } from '../simulators/iot-node/iot-node';
 import { IotNodeWorkspace } from './iot-node/iot-workspace';
 import { CameraSimulator } from '../simulators/camera/camera';
 import { CameraWorkspace } from './camera/camera-workspace';
+import { AmrSimulator } from '../simulators/amr/amr';
+import { AmrWorkspace } from './amr/amr-workspace';
 
 const STATUS_TONE: Record<DeviceStatus, Tone> = {
   OFFLINE: 'neutral',
@@ -138,6 +140,9 @@ export function Workspace({ sim }: { sim: AnySimulator }) {
       ) : sim instanceof CameraSimulator ? (
         // The camera: a scenario video served as MJPEG, and the verdicts scored.
         <CameraWorkspace sim={sim} />
+      ) : sim instanceof AmrSimulator ? (
+        // The AMR: the floor, the robot on it, its missions — over a provisional API.
+        <AmrWorkspace sim={sim} />
       ) : (
       <>
       <ConfigPanel key={sim.meta.id} sim={sim} />

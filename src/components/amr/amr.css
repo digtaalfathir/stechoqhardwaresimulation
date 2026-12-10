@@ -1,0 +1,433 @@
+/* ============================================================================
+   AMR600 workspace: the floor beside the robot's controls; missions and
+   mapping, the mission log and the robot log, then the guide.
+   ========================================================================== */
+
+.amr-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 9px 14px;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+}
+.amr-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #17a55f;
+  box-shadow: 0 0 0 4px rgba(23, 165, 95, 0.18);
+}
+.amr-dot.off {
+  background: #e8901f;
+  box-shadow: 0 0 0 4px rgba(232, 144, 31, 0.18);
+}
+.amr-kv b {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.amr-fast {
+  background: #c62828;
+  border-color: #c62828;
+  color: #fff;
+  font-weight: 700;
+}
+.amr-bad {
+  color: var(--error);
+}
+.amr-warn {
+  color: var(--warn);
+}
+.amr-good {
+  color: var(--ok);
+}
+.amr-refused {
+  margin: -4px 0 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--error-line);
+  border-radius: var(--radius);
+  background: var(--error-bg);
+  color: var(--error);
+  font-size: 12.5px;
+}
+
+.amr-start {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: var(--warn-bg);
+  border-color: var(--warn-line);
+}
+.amr-start h3 {
+  margin: 0 0 4px;
+  font-size: 13.5px;
+}
+.amr-start p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.amr-cmd {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.amr-cmd code {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--panel);
+  font: 11.5px/1.4 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.amr-top,
+.amr-mid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 12px;
+  margin-bottom: 12px;
+  align-items: start;
+}
+.amr-mid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+@media (max-width: 1000px) {
+  .amr-top,
+  .amr-mid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* --- the floor -------------------------------------------------------------- */
+
+.amr-floor {
+  min-width: 0;
+}
+.amr-tools,
+.amr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.amr-legend {
+  gap: 4px 14px;
+  font-size: 11.5px;
+}
+.amr-tools .spacer,
+.amr-legend .spacer {
+  flex: 1;
+}
+.amr-mapwrap {
+  padding: 0 10px;
+  display: flex;
+  justify-content: center;
+}
+.amr-map {
+  display: block;
+  border: 1px solid var(--line-strong);
+  cursor: crosshair;
+  touch-action: none;
+}
+.amr-map:focus-visible {
+  outline: 2px solid var(--active);
+  outline-offset: 2px;
+}
+.amr-sw {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  vertical-align: -1px;
+  border-radius: 2px;
+}
+.sw-truth {
+  background: #f0a020;
+}
+.sw-est {
+  border: 2px dashed #2f6fdf;
+}
+.sw-stop {
+  background: rgba(220, 50, 50, 0.5);
+}
+.sw-warn {
+  background: rgba(232, 144, 31, 0.35);
+}
+.amr-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+}
+.amr-input {
+  padding: 3px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  font: 12px var(--mono);
+}
+.amr-sid {
+  width: 70px;
+}
+.amr-num {
+  width: 64px;
+}
+
+/* --- panels ----------------------------------------------------------------- */
+
+.amr-robot-body,
+.amr-pad-body {
+  padding: 10px 12px 12px;
+  font-size: 12.5px;
+}
+.amr-sub {
+  margin: 12px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.amr-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+.amr-small {
+  font-size: 11.5px;
+}
+.amr-batt {
+  position: relative;
+  height: 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel-sunken);
+  overflow: hidden;
+}
+.amr-batt span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--fill-ok);
+  transition: width 0.3s;
+}
+.amr-batt span.low {
+  background: var(--fill-ng);
+}
+.amr-batt b {
+  position: relative;
+  display: block;
+  padding: 2px 8px;
+  font: 600 12px var(--mono);
+}
+.amr-dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 10px 0 0;
+}
+.amr-dl dt {
+  color: var(--ink-3);
+}
+.amr-dl dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.amr-field.f-stop {
+  color: var(--error);
+  font-weight: 700;
+}
+.amr-field.f-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
+.amr-estop-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.amr-estop {
+  width: 64px;
+  height: 64px;
+  border: 4px solid #f2c400;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ef5350, #b71c1c);
+  color: #fff;
+  font: 800 11px var(--sans);
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.amr-estop[aria-pressed='true'] {
+  transform: translateY(2px);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.45);
+}
+.amr-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.amr-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  gap: 4px;
+}
+.amr-pad-btn {
+  height: 40px;
+  font-size: 16px;
+  touch-action: none;
+  user-select: none;
+}
+.amr-faults {
+  display: grid;
+  gap: 4px;
+}
+
+.amr-now {
+  min-height: 52px;
+}
+.amr-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.amr-queue {
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+.amr-blink {
+  animation: amr-blink 1s steps(2) infinite;
+}
+@keyframes amr-blink {
+  50% {
+    filter: brightness(1.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .amr-blink {
+    animation: none;
+  }
+}
+.amr-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.amr-form label {
+  display: grid;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.amr-form .amr-input {
+  width: 90px;
+}
+.amr-mlist {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.amr-mlist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+.amr-file input {
+  display: none;
+}
+
+.amr-tablewrap {
+  max-height: 260px;
+  overflow: auto;
+}
+.amr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.amr-table th,
+.amr-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.amr-table th {
+  position: sticky;
+  top: 0;
+  background: var(--panel-alt);
+  font-weight: 600;
+}
+.amr-loglist {
+  max-height: 260px;
+  margin: 0;
+  padding: 6px 12px;
+  overflow: auto;
+  list-style: none;
+  font-size: 12px;
+}
+.amr-loglist li {
+  padding: 2px 0;
+}
+
+.amr-guide {
+  margin-bottom: 12px;
+}
+.amr-guide-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px 20px;
+  padding: 12px 14px;
+  font-size: 12.5px;
+}
+.amr-guide-body h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.amr-guide-body p {
+  margin: 0 0 6px;
+}
+.amr-wide {
+  grid-column: 1 / -1;
+}
+.amr-api td.mono {
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+.amr-code {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-sunken);
+  font: 11.5px/1.45 var(--mono);
+  overflow: auto;
+}
+@media (max-width: 1000px) {
+  .amr-guide-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .amr-api td.mono {
+    white-space: normal;
+  }
+}
+@media (max-width: 640px) {
+  .amr-cmd {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .amr-cmd .muted {
+    grid-column: 1 / -1;
+  }
+}

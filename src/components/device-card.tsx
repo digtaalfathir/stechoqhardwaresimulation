@@ -15,6 +15,7 @@ export const REACH: Record<string, Reach> = {
   'digital-io': 'bridge',
   'iot-node': 'bridge',
   camera: 'bridge',
+  amr: 'bridge',
   plc: 'bridge',
 };
 
@@ -57,6 +58,11 @@ export const highlights = (id: string, t: Translate): string[] =>
       t('hl.cam.1', 'A scenario video served as MJPEG: cv2.VideoCapture opens it like a webcam'),
       t('hl.cam.2', 'Verdicts scored against the video’s key: missed defects, false alarms, 2×2'),
       t('hl.cam.3', 'Vary light, blur, noise and position; save frames to a dataset'),
+    ],
+    amr: [
+      t('hl.amr.1', 'A factory floor with LiDAR, safety fields that grow with speed, and A* paths'),
+      t('hl.amr.2', 'Missions with accept buttons, a trolley, docking and a battery that drains'),
+      t('hl.amr.3', 'Map by teleop, inject faults, export a mission log — over a provisional API'),
     ],
     plc: [
       t('hl.pl.1', 'Q-series rack with a live device monitor'),

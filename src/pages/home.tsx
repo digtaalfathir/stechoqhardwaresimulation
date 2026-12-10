@@ -9,7 +9,7 @@ const steps = (t: Translate) => [
   {
     icon: 'grid',
     title: t('step.choose.title', 'Choose a device'),
-    text: t('step.choose.text', 'Pick the hardware your software talks to: a handheld, a gate, a tool, a remote I/O, an IoT node, a camera or a PLC.'),
+    text: t('step.choose.text', 'Pick the hardware your software talks to: a handheld, a gate, a tool, a remote I/O, an IoT node, a camera, a mobile robot or a PLC.'),
   },
   {
     icon: 'wrench',
@@ -83,7 +83,7 @@ const lanes = (t: Translate): { reach: Reach; title: string; text: string; how: 
   {
     reach: 'bridge',
     title: t('lane.bridge.title', 'Local bridge'),
-    text: t('lane.bridge.text', 'The PLC, the Remote I/O, the IoT Node and the camera need sockets a page cannot open, so a small file started on your machine serves — or sends — MC Protocol, Modbus TCP, MQTT, TCP, WebSocket and an MJPEG stream.'),
+    text: t('lane.bridge.text', 'The PLC, the Remote I/O, the IoT Node, the camera and the AMR need sockets a page cannot open, so a small file started on your machine serves — or sends — MC Protocol, Modbus TCP, MQTT, TCP, WebSocket, an MJPEG stream and the robot’s API.'),
     how: t('lane.bridge.how', 'your program → localhost → page'),
   },
   {
@@ -111,7 +111,7 @@ export function HomePage() {
             <p className="hero-lede">
               {t(
                 'home.lede',
-                'RFID handhelds and gates, a nutrunner, a remote I/O, an IoT node, a camera and a PLC — drawn as the real thing, behaving like the real thing, and talking to your software the way the real thing does.',
+                'RFID handhelds and gates, a nutrunner, a remote I/O, an IoT node, a camera, an AMR and a PLC — drawn as the real thing, behaving like the real thing, and talking to your software the way the real thing does.',
               )}
             </p>
             <div className="hero-actions">
@@ -153,7 +153,7 @@ export function HomePage() {
           <div className="section-head">
             <div>
               <p className="eyebrow">{t('home.lab.eyebrow', 'The lab')}</p>
-              <h2>{t('home.explorer.title', 'Seven devices, ready to use')}</h2>
+              <h2>{t('home.explorer.title', 'Eight devices, ready to use')}</h2>
               <p>
                 {t(
                   'home.explorer.sub',

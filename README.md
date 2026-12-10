@@ -14,6 +14,7 @@ dependencies at all.
 | `npm run remote-io-bridge` | Remote I/O bridge: HTTP 8205, Modbus TCP 1502, MQTT 1884 (`dio-bridge` is an alias) |
 | `npm run iot-node-bridge` | IoT Node bridge: sends the node's messages over TCP / HTTP / MQTT / WebSocket, HTTP 8202 |
 | `npm run camera-bridge` | Camera bridge: MJPEG stream for OpenCV and the results receiver, HTTP 8203 |
+| `npm run amr-bridge` | AMR bridge: runs the robot and its PROVISIONAL API, HTTP + WebSocket 8204 |
 | `npm run build`      | Typecheck, then build to `dist/`           |
 | `npm run check`      | Headless self-check of the simulation engine |
 | `npm run preview`    | Serve the production build locally           |
@@ -41,6 +42,7 @@ are needed and deep links survive a hard refresh. There is no backend: the app i
 | Remote I/O (Modbus)         | `digital-io`    | Modbus TCP, MQTT and REST — local bridge          |
 | IoT Node                    | `iot-node`      | TCP, HTTP POST, MQTT, WebSocket — sent via local bridge |
 | Camera (Webcam)             | `camera`        | MJPEG stream and HTTP POST — via local bridge |
+| AMR600                      | `amr`           | PROVISIONAL HTTP + WebSocket API — via local bridge |
 | PLC (MC Protocol)           | `plc`           | MC Protocol 3E — really served, via local bridge |
 
 Everything that speaks REST — both RFID readers, and the I/O block when its transport is REST —
@@ -324,6 +326,76 @@ bridge each second. The sidecar, scoring and exports are in
 [src/simulators/camera/vision.ts](src/simulators/camera/vision.ts) and checked by `npm run check`;
 the bridge checks its stream, the result format and the dataset paths with `--check`.
 
+The **AMR600** is an autonomous mobile robot on a 2D factory floor. **Its interface is PROVISIONAL:**
+the AMR600 interface specification does not exist yet, so the robot speaks a stand-in API, `/api/v0`
+(HTTP + JSON and a WebSocket), invented only to make the simulator drivable. It is labelled as such in
+the code, in the workspace and here. When the real interface is known — the AMR600's own, or rosbridge —
+[src/simulators/amr/adapter.ts](src/simulators/amr/adapter.ts) is the one browser file to replace;
+programs written against `/api/v0` will need changing too.
+
+The robot runs in [public/amr-bridge.mjs](public/amr-bridge.mjs) (HTTP 8204, Node built-ins only), so
+a program can drive it over the network while the workspace draws it. The bridge simulates:
+
+- **Map** — the built-in *Dojo* floor (20 × 12 m, 0.05 m cells: walls, racks, lanes, stations, a
+  charger and a trolley bay), or a floor-plan image imported in the workspace (dark = wall, at a given
+  m/px), or a map built by the robot's own scans.
+- **Differential drive** with acceleration limits; a **270° LiDAR** at 10 Hz with a little noise.
+- **Mapping by teleop** — log-odds occupancy from the scans; saved, navigation plans only through what
+  the scans saw free.
+- **Localization** — the pose the robot reports wanders a few centimetres from the truth; a fault
+  loses it, and *Set pose* (initial pose) near the truth recovers it.
+- **A\*** on an inflated grid (8-connected, no corner cutting, line-of-sight shortcuts) and a
+  **pure-pursuit** follower that stops before it finishes.
+- **Safety fields** from the LiDAR: a *slow* field and a *stop* field ahead, both growing with speed
+  (and with the trolley's longer braking). A person or pallet in the path slows the robot, then stops it;
+  it resumes when the path clears, and gives up after 30 s. In the last metre to a trolley station it
+  switches to a small near-field set at creeping speed, as AMRs switch fields when docking.
+- **E-stop** (the button on the robot, and `POST /api/v0/estop`) and **reset**; bumper contact stops it.
+- **Battery** drain per metre and per hour, **docking** (approach, then straight in) and charging.
+- **Trolley** hook / unhook: a trailer that follows the hitch, slower, wider turns, longer braking.
+- **Missions** — steps of station + action (`accept`, `pass`, `hook`, `unhook`, `dock`), queued with a
+  repeat count and interval; an `accept` waits for the station's button (or an optional *auto-accept*,
+  marked as a practice aid). Each run is logged; the log exports as CSV — the *20-mission test* button
+  fills it quickly.
+- **Faults** — Wi-Fi lost (the API answers 503 and the robot holds), localization lost, docking fails.
+- **Time ×1 / ×2 / ×5 / ×10**, shown in red on the workspace whenever it is not ×1.
+
+Robot parameters sit in one `ROBOT` object at the top of the bridge, marked
+**"PROVISIONAL — replace with AMR600 data"**: footprint 1.075 × 0.73 m, 1.0 m/s, 0.5 / 1.0 m/s²,
+LiDAR 15 m, stop field 0.2 m + braking distance, slow field a further 0.6 m + 0.8 s × speed, 0.05 %/m battery,
+trolley 1.2 × 0.8 m. None of these are measured from the robot yet.
+
+| Endpoint (PROVISIONAL)                          | What it does                                        |
+| ----------------------------------------------- | --------------------------------------------------- |
+| `GET /api/v0/status`                            | state, estimated pose, velocity, battery, safety, mission |
+| `GET /api/v0/scan` · `GET /api/v0/map`          | LiDAR ranges · occupancy grid (base64) and stations |
+| `POST /api/v0/goal`                             | `{"x","y","theta"}` or `{"station":"S1"}`           |
+| `POST /api/v0/cancel` · `/teleop`               | stop the goal · `{"v","w"}`, resent within 0.5 s    |
+| `POST /api/v0/estop` · `/reset`                 | software e-stop and its reset                       |
+| `POST /api/v0/localization/initialpose`         | relocalize                                          |
+| `POST /api/v0/dock` · `/undock` · `/trolley/hook` · `/trolley/unhook` | charger and trolley           |
+| `POST /api/v0/mapping/start` · `/mapping/stop`  | `{"save": true}`                                    |
+| `GET/POST /api/v0/missions` · `POST /missions/start` · `/accept` · `/cancel` | define, queue (`repeat`, `interval_s`, `auto_accept_s`), accept |
+| `GET /api/v0/missions/runs` · `/missions/log.csv` | the mission log                                   |
+| `WS /api/v0/ws`                                 | status + scan at 10 Hz; `{"op":"POST /api/v0/teleop","body":{…}}` |
+
+The CSV has one row per finished run: `run, mission, name, of, started_at, ended_at, cycle_time_s,
+result, reason, safety_stops, blocked_wait_s, distance_m, steps_done, steps`. `/sim/*` routes are the
+workspace's simulator controls (obstacles, faults, maps, speed) and are not part of any robot interface.
+
+```
+npm run amr-bridge                 # from this repository
+node amr-bridge.mjs                # the file downloaded from /amr-bridge.mjs
+node amr-bridge.mjs --http-port 8304 --allow-origin https://example.test
+node amr-bridge.mjs --check        # self-check, also part of npm run check
+```
+
+What differs from a real AMR: the floor is flat and perfect, obstacles are flat shapes the LiDAR
+sees fully, the localization error is modelled rather than produced by scan matching, and Wi-Fi loss
+holds the robot at once. `--check` asserts A* (found and no path), the stop on an obstacle in the
+stop field and the resume, battery drain, the longer stopping distance with a trolley, missions with
+accept, docking, mapping and the API.
+
 The PLC is the one device a browser cannot be on its own: an acquisition program *connects to* a
 PLC, and a page can neither accept a TCP connection nor start a program on the visitor's machine. So
 the socket half is [public/mc-plc.mjs](public/mc-plc.mjs) — one file, no dependencies, **served by
@@ -388,6 +460,7 @@ src/
 │   ├── digital-io/      Remote I/O (Modbus) — socket side: public/remote-io-bridge.mjs
 │   ├── iot-node/        IoT Node firmware model — socket side: public/iot-node-bridge.mjs
 │   ├── camera/          Camera (Webcam): sidecar, scoring, exports — socket side: public/camera-bridge.mjs
+│   ├── amr/             AMR600: world polling and the PROVISIONAL API adapter — robot: public/amr-bridge.mjs
 │   ├── plc/             MC Protocol PLC (socket side: public/mc-plc.mjs)
 │   ├── registry.ts      The one place devices are registered
 │   └── engine.check.ts  npm run check
@@ -398,6 +471,7 @@ src/
 │   ├── dio/             The Remote I/O module, its field devices and the Modbus process image
 │   ├── iot-node/        The node, its field, delivery, config.json and the practice-server guide
 │   ├── camera/          The frame pump and demo clip, the dashboard and the guide
+│   ├── amr/             The floor map, robot panel, missions, mapping, logs and the guide
 │   └── plc/             The Q-series rack, the device monitor and the frame decoder
 ├── pages/               Home, explorer, workspace, docs, about
 ├── lib/                 Hash router, React binding, settings store, i18n

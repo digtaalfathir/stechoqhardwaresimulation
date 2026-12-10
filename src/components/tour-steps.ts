@@ -151,6 +151,20 @@ export function tourSteps(id: string, name: string, t: Translate): TourStep[] {
       s('.cam-results', 'cam.results', 'Results', 'Each verdict with its video time, key, confidence and frame; export them as CSV or JSON.'),
       s('.cam-guide', 'cam.guide', 'Connect your program', 'The source line for OpenCV, the result format, an example program, and --results-only for a real webcam.'),
     ],
+    amr: [
+      s('.amr-status', 'amr.status', 'Robot at a glance', 'State, battery and simulated time. A red chip appears when time runs faster than real; the yellow one says the interface is provisional.'),
+      s(
+        '.amr-floor',
+        'amr.floor',
+        'The floor',
+        'The solid robot is where it really is, the dashed one where it believes it is. Red dots are LiDAR returns; the red and orange boxes ahead are its stop and slow fields. Pick a tool, then click or drag on the map.',
+      ),
+      s('.amr-robot', 'amr.robot', 'The robot', 'The e-stop on its body, docking, the trolley hook, driving by hand, faults to inject and the simulation clock.'),
+      s('.amr-missions', 'amr.missions', 'Missions', 'Start a mission, repeat it on a schedule, and press accept at each station as the operator would.'),
+      s('.amr-mapping', 'amr.mapping', 'Mapping', 'Build a map by driving the robot around, or load a floor plan image.'),
+      s('.amr-runs', 'amr.runs', 'Mission log', 'Each finished mission with its cycle time, safety stops and waiting time; export it as CSV.'),
+      s('.amr-guide', 'amr.guide', 'Drive it from a program', 'The provisional HTTP and WebSocket API, with an example.'),
+    ],
     plc: [
       s(
         '.pl-status',

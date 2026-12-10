@@ -259,6 +259,48 @@ const ART: Record<string, (p: Paint) => ReactNode> = {
     </>
   ),
 
+  amr: (p) => (
+    <>
+      <rect x="0" y="182" width="320" height="18" className="art-floor" />
+      {/* safety fields on the floor ahead: slow, then stop */}
+      <path d="M196 182 L288 182 L280 170 L196 170 Z" fill="#e8901f" opacity=".28" />
+      <path d="M196 182 L236 182 L232 170 L196 170 Z" fill="#ef4444" opacity=".45" />
+      {/* LiDAR rays */}
+      {[150, 162, 176].map((y) => (
+        <line key={y} x1="190" y1="148" x2="268" y2={y} stroke="#e6285a" strokeWidth="1" opacity=".6" />
+      ))}
+      {/* the trolley it pulls */}
+      <rect x="8" y="128" width="62" height="6" fill="#8a5cd6" />
+      <rect x="8" y="98" width="6" height="36" fill="#8a5cd6" />
+      <rect x="18" y="108" width="46" height="20" fill="#b88a55" stroke="#8b6234" />
+      {[18, 60].map((x) => (
+        <circle key={x} cx={x} cy="176" r="6" fill="#1d2024" />
+      ))}
+      <rect x="14" y="134" width="4" height="36" fill={p.metal} />
+      <rect x="58" y="134" width="4" height="36" fill={p.metal} />
+      <rect x="70" y="160" width="20" height="3" fill="#5b636c" />
+      {/* the robot: low body, bumper, status strip, LiDAR at the front */}
+      <rect x="88" y="140" width="108" height="34" rx="5" fill={p.grey} stroke="#9aa1a8" />
+      <rect x="92" y="144" width="100" height="5" rx="2" fill="#2f6fdf" className="art-blink" />
+      <rect x="186" y="150" width="10" height="22" rx="3" fill="#f2c400" />
+      <rect x="180" y="142" width="14" height="8" rx="2" fill="#23272c" />
+      <circle cx="187" cy="146" r="2" fill="#e6285a" />
+      <circle cx="112" cy="157" r="7" fill="#c62828" stroke="#f2c400" strokeWidth="2.5" />
+      {[104, 176].map((x) => (
+        <circle key={x} cx={x} cy="177" r="5.5" fill="#1d2024" />
+      ))}
+      {/* a person in the way */}
+      <circle cx="292" cy="112" r="8" fill="#5b636c" />
+      <rect x="284" y="122" width="16" height="34" rx="5" fill="#5b636c" />
+      <rect x="285" y="154" width="6" height="28" fill="#5b636c" />
+      <rect x="293" y="154" width="6" height="28" fill="#5b636c" />
+      <rect x="196" y="20" width="110" height="16" rx="8" fill="#7fe3b6" />
+      <text x="251" y="31.5" textAnchor="middle" fontSize="9" fontWeight="700" fill="#0b2236" fontFamily="monospace">
+        /api/v0 · STOP
+      </text>
+    </>
+  ),
+
   camera: (p) => (
     <>
       <rect x="0" y="182" width="320" height="18" className="art-floor" />
