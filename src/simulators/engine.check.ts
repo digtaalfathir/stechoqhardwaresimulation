@@ -26,6 +26,8 @@ import {
   voltageToPwm,
   activeInterface,
 } from './iot-node/firmware';
+import { CameraSimulator, type Poll } from './camera/camera';
+import { DEMO_DURATION_S, DEMO_SIDECAR, keyAt, parseSidecar, resultsCsv, resultsJson, summaryCsv, tally, type ScoredResult } from './camera/vision';
 import { httpPost, randomEpc, withResponse } from './core/wire';
 import { MID_0061_FIELDS, NUL, describe, telegram, numField } from './nutrunner/open-protocol';
 import type { TransportResponse } from './core/types';
@@ -83,13 +85,13 @@ function offline(sim: RfidHandheldSimulator, fetchMaster: () => Promise<MasterFe
 
 async function main() {
   // --- registry contract ---
-  assert(simulators.length === 6, 'registry exposes the live devices');
+  assert(simulators.length === 7, 'registry exposes the live devices');
   assert(
-    simulators.map((s) => s.meta.id).join(',') === 'rfid-handheld,rfid-reader,nutrunner,digital-io,iot-node,plc',
-    'the live devices are the two readers, the nutrunner, the remote I/O, the IoT Node and the PLC',
+    simulators.map((s) => s.meta.id).join(',') === 'rfid-handheld,rfid-reader,nutrunner,digital-io,iot-node,camera,plc',
+    'the live devices are the two readers, the nutrunner, the remote I/O, the IoT Node, the camera and the PLC',
   );
   assert(
-    !plannedSimulators.some((p) => p.id === 'digital-io' || p.id === 'plc'),
+    !plannedSimulators.some((p) => p.id === 'digital-io' || p.id === 'plc' || p.id === 'industrial-camera'),
     'a live device is no longer listed as planned',
   );
   assert(new Set(simulators.map((s) => s.meta.id)).size === simulators.length, 'simulator ids are unique');
@@ -1259,6 +1261,8 @@ async function main() {
   assert(again.state.nextSeq > lastSeq, `seq continues after a reload (${lastSeq} → ${again.state.nextSeq})`);
   assert(evalOutput(again.state.rules[0], 1) === 1, 'config.json is read back from storage');
   void FW;
+
+  await cameraCheck();
   console.log('engine self-check passed');
 }
 
@@ -1268,3 +1272,76 @@ main().catch((err) => {
   // without pulling in @types/node just to call process.exit.
   throw err;
 });
+
+/** Camera: the sidecar, scoring against it, the 2×2 table and the exports. */
+async function cameraCheck() {
+  // Sidecar format and loader.
+  const demo = parseSidecar(JSON.stringify(DEMO_SIDECAR));
+  assert(demo.errors.length === 0 && demo.sidecar.segments.length === 6, 'the demo sidecar reads back without errors');
+  assert(demo.sidecar.segments[demo.sidecar.segments.length - 1].to === DEMO_DURATION_S, 'the demo sidecar covers the whole clip');
+  assert(demo.sidecar.segments.map((x) => x.label).join() === 'OK,OK,NG,OK,NG,OK', 'the demo has two NG dollies');
+  const sc = parseSidecar('{"segments":[{"from":2.5,"to":5,"label":"NG"},{"from":0,"to":2.5,"label":"OK","classes":["roda"]}]}');
+  assert(sc.errors.length === 0 && sc.sidecar.segments[0].from === 0 && sc.sidecar.segments[1].classes.length === 0, 'segments are sorted; classes are optional');
+  assert(keyAt(sc.sidecar, 0)?.label === 'OK' && keyAt(sc.sidecar, 2.4999)?.label === 'OK', '"from" is inclusive');
+  assert(keyAt(sc.sidecar, 2.5)?.label === 'NG' && keyAt(sc.sidecar, 5) === null && keyAt(sc.sidecar, null) === null, '"to" is exclusive; outside or without a time there is no key');
+  assert(parseSidecar('{oops').errors[0].startsWith('not valid JSON'), 'a broken file says so');
+  assert(parseSidecar('{"segs":[]}').errors[0].includes('segments'), 'segments are required');
+  const mixed = parseSidecar({ segments: [{ from: 0, to: 1, label: 'ok' }, { from: 2, to: 1, label: 'OK' }, { from: 0, to: 2, label: 'NG', classes: 'roda' }, { from: 1, to: 3, label: 'OK' }] });
+  assert(mixed.errors.length === 3 && mixed.sidecar.segments.length === 1, `a bad label, a backwards range and classes that are not a list are dropped (${mixed.errors})`);
+  const overlap = parseSidecar({ segments: [{ from: 0, to: 2, label: 'OK' }, { from: 1, to: 3, label: 'NG' }] });
+  assert(overlap.errors.length === 1 && overlap.sidecar.segments.length === 1, 'overlapping segments keep the first');
+
+  // The 2×2 table.
+  const mk = (id: number, key: 'OK' | 'NG' | null, result: 'OK' | 'NG', confidence = 0.8): ScoredResult => ({
+    id,
+    receivedAt: '2026-12-10T08:15:30.000Z',
+    videoTime: key === null ? null : id,
+    key,
+    body: { camera: 'CAM-01', frame_id: id, timestamp: '2026-12-10T08:15:30Z', result, detections: [{ class: 'roda', confidence, box: [1, 2, 3, 4] }] },
+  });
+  const rs = [mk(1, 'OK', 'OK'), mk(2, 'OK', 'OK'), mk(3, 'OK', 'NG'), mk(4, 'NG', 'NG'), mk(5, 'NG', 'OK'), mk(6, 'NG', 'OK'), mk(7, null, 'NG')];
+  const t = tally(rs);
+  assert(t.inspected === 7 && t.ok === 4 && t.ng === 3, 'inspected, OK and NG count every result');
+  assert(t.okOk === 2 && t.falseAlarm === 1 && t.missed === 2 && t.ngNg === 1 && t.unkeyed === 1, `the 2×2 table (${JSON.stringify(t)})`);
+  assert(summaryCsv(t) === 'key \\ result,OK,NG\r\nOK,2,1\r\nNG,2,1\r\nno key,1,\r\n', 'the 2×2 CSV');
+  const lines = resultsCsv(rs).trim().split('\r\n');
+  assert(lines.length === 8 && lines[0] === 'received_at,video_time,key,result,confidence,frame_id,camera,classes', 'one CSV row per result');
+  assert(lines[3] === '2026-12-10T08:15:30.000Z,3.000,OK,NG,0.8,3,CAM-01,roda' && lines[7].includes(',,NG,'), 'a row: video time, key, result, confidence');
+  const quoted = resultsCsv([{ ...mk(1, 'OK', 'OK'), body: { ...mk(1, 'OK', 'OK').body, camera: 'CAM "A", 1' } }]);
+  assert(quoted.includes('"CAM ""A"", 1"'), 'CSV cells are quoted');
+  const js = JSON.parse(resultsJson(rs));
+  assert(js.summary.missed_defects === 2 && js.summary.false_alarms === 1 && js.results.length === 7 && js.results[0].confidence === 0.8, 'the JSON export');
+
+  // The device scores what the bridge hands over, against the loaded key.
+  const cam = new CameraSimulator();
+  cam.fetchPoll = async () => null;
+  const body = (frame: number, result: 'OK' | 'NG') => ({ camera: 'CAM-01', frame_id: frame, timestamp: '2026-12-10T08:15:30Z', result, detections: [] });
+  const poll = (results: Poll['results'], extra: Partial<Poll> = {}): Poll => ({ instanceId: 'a', mode: 'stream', clients: 1, datasetDir: '/tmp/dataset', results, ...extra });
+  cam.ingest(
+    poll([
+      { id: 1, received_at: 'x', video_time: 1.0, ok: true, body: body(1, 'OK') }, // dolly 1 OK → OK
+      { id: 2, received_at: 'x', video_time: 9.0, ok: true, body: body(2, 'OK') }, // dolly 3 NG → missed
+      { id: 3, received_at: 'x', video_time: 13.0, ok: true, body: body(3, 'NG') }, // dolly 4 OK → false alarm
+      { id: 4, received_at: 'x', video_time: 17.5, ok: true, body: body(4, 'NG') }, // dolly 5 NG → NG
+      { id: 5, received_at: 'x', video_time: 30, ok: true, body: body(5, 'OK') }, // past the end → no key
+      { id: 6, received_at: 'x', video_time: 2, ok: false, errors: ['"result" must be "OK" or "NG"'], body: {} },
+    ]),
+  );
+  let ct = tally(cam.state.results);
+  assert(cam.state.bridge === 'up' && cam.state.clients === 1 && ct.inspected === 5 && cam.state.rejected === 1, 'results land; the refused one is counted apart');
+  assert(ct.okOk === 1 && ct.missed === 1 && ct.falseAlarm === 1 && ct.ngNg === 1 && ct.unkeyed === 1, `results are scored by the demo key (${JSON.stringify(ct)})`);
+  cam.ingest(poll([{ id: 4, received_at: 'x', video_time: 17.5, ok: true, body: body(4, 'NG') }]));
+  assert(cam.state.results.length === 5, 'a result is taken once');
+  cam.ingest(poll([{ id: 1, received_at: 'x', video_time: 1, ok: true, body: body(9, 'OK') }], { instanceId: 'b' }));
+  assert(cam.state.results.length === 6, 'a restarted bridge counts from 1 again');
+  cam.loadSidecar('none.json', '{"segments":[]}');
+  cam.ingest(poll([{ id: 2, received_at: 'x', video_time: 1, ok: true, body: body(10, 'NG') }], { instanceId: 'b' }));
+  assert(cam.state.results[cam.state.results.length - 1].key === null, 'a video without a key scores nothing');
+  cam.ingest(poll([{ id: 3, received_at: 'x', video_time: null, ok: true, body: body(11, 'NG') }], { instanceId: 'b', mode: 'results-only' }));
+  ct = tally(cam.state.results);
+  assert(cam.state.mode === 'results-only' && cam.state.results[cam.state.results.length - 1].key === null, 'results-only: counted, never keyed');
+  cam.applyConfig({});
+  cam.run('clear-results');
+  assert(cam.state.results.length === 0 && cam.state.rejected === 0, 'clear-results empties the dashboard');
+  cam.halt();
+}

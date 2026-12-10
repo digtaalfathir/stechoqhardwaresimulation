@@ -18,7 +18,8 @@
     "remote-io-bridge": "node public/remote-io-bridge.mjs",
     "dio-bridge": "node public/remote-io-bridge.mjs",
     "iot-node-bridge": "node public/iot-node-bridge.mjs",
-    "check": "esbuild src/simulators/engine.check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.check/engine.check.mjs && node .check/engine.check.mjs && node public/mc-plc.mjs --check && node public/remote-io-bridge.mjs --check && node public/iot-node-bridge.mjs --check"
+    "camera-bridge": "node public/camera-bridge.mjs",
+    "check": "esbuild src/simulators/engine.check.ts --bundle --platform=node --format=esm --log-level=warning --outfile=.check/engine.check.mjs && node .check/engine.check.mjs && node public/mc-plc.mjs --check && node public/remote-io-bridge.mjs --check && node public/iot-node-bridge.mjs --check && node public/camera-bridge.mjs --check"
   },
   "dependencies": {
     "react": "^18.3.1",

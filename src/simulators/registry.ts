@@ -5,6 +5,7 @@ import { RfidReaderSimulator } from './rfid/rfid-reader';
 import { NutrunnerSimulator } from './nutrunner/nutrunner';
 import { DigitalIoSimulator } from './digital-io/digital-io';
 import { IotNodeSimulator } from './iot-node/iot-node';
+import { CameraSimulator } from './camera/camera';
 import { McPlcSimulator } from './plc/mc-plc';
 
 export type AnySimulator = Simulator<any>;
@@ -21,6 +22,7 @@ export const simulators: AnySimulator[] = [
   new NutrunnerSimulator(),
   new DigitalIoSimulator(),
   new IotNodeSimulator(),
+  new CameraSimulator(),
   new McPlcSimulator(),
 ];
 
@@ -38,7 +40,6 @@ export const CATEGORIES: Category[] = [
 
 /** Declared in the catalog, not implemented yet. Shown as locked cards. */
 export const plannedSimulators: PlannedSimulator[] = [
-  { id: 'industrial-camera', name: 'Industrial Camera', category: 'Vision', icon: 'camera', tagline: 'Trigger, exposure and image metadata.' },
   { id: 'rest-device', name: 'REST API Device', category: 'Communication', icon: 'braces', tagline: 'Generic device exposed over HTTP.' },
   { id: 'tcp-device', name: 'TCP Device', category: 'Communication', icon: 'plug', tagline: 'Raw socket framing and keep-alive.' },
 ];
