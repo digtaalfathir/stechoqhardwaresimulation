@@ -6,6 +6,7 @@ import { NutrunnerSimulator } from './nutrunner/nutrunner';
 import { DigitalIoSimulator } from './digital-io/digital-io';
 import { IotNodeSimulator } from './iot-node/iot-node';
 import { CameraSimulator } from './camera/camera';
+import { AmrSimulator } from './amr/amr';
 import { McPlcSimulator } from './plc/mc-plc';
 
 export type AnySimulator = Simulator<any>;
@@ -23,6 +24,7 @@ export const simulators: AnySimulator[] = [
   new DigitalIoSimulator(),
   new IotNodeSimulator(),
   new CameraSimulator(),
+  new AmrSimulator(),
   new McPlcSimulator(),
 ];
 
