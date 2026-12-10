@@ -12,6 +12,7 @@ dependencies at all.
 | ---------------------- | -------------------------------------------- |
 | `npm run dev`        | Dev server with HMR                          |
 | `npm run remote-io-bridge` | Remote I/O bridge: HTTP 8205, Modbus TCP 1502, MQTT 1884 (`dio-bridge` is an alias) |
+| `npm run iot-node-bridge` | IoT Node bridge: sends the node's messages over TCP / HTTP / MQTT / WebSocket, HTTP 8202 |
 | `npm run build`      | Typecheck, then build to `dist/`           |
 | `npm run check`      | Headless self-check of the simulation engine |
 | `npm run preview`    | Serve the production build locally           |
@@ -37,6 +38,7 @@ are needed and deep links survive a hard refresh. There is no backend: the app i
 | RFID Reader (fixed gate)    | `rfid-reader`   | REST — really sent                               |
 | Nutrunner / Tightening Tool | `nutrunner`     | Open Protocol — telegrams generated              |
 | Remote I/O (Modbus)         | `digital-io`    | Modbus TCP, MQTT and REST — local bridge          |
+| IoT Node                    | `iot-node`      | TCP, HTTP POST, MQTT, WebSocket — sent via local bridge |
 | PLC (MC Protocol)           | `plc`           | MC Protocol 3E — really served, via local bridge |
 
 Everything that speaks REST — both RFID readers, and the I/O block when its transport is REST —
@@ -142,6 +144,68 @@ The broker has no authentication, which is why nothing binds beyond loopback; do
 ports to a network. The workspace polls the bridge and shows the real Modbus requests and MQTT
 commands from local clients. The module is drawn in [src/components/dio/](src/components/dio/).
 
+The **IoT Node** is the node from the training kit — an ESP32 + STM32F411 + W5500 box — modelled on
+its firmware rather than on a document. It is a **client**: it measures, gives each message a `seq`,
+queues it like the SD-card log and pushes it to a server until that server sends an ACK. Push buttons
+on I1–I4 (I12–I19 with the input expansion) count only after 500 ms of stable input, so a short tap
+is ignored and a press and a release are two messages. Q1–Q4 cannot be clicked: only the rules in
+`config.json` move them (`"Q1=OR,I1,I2"`; the last rule for an output wins, `NOT` uses its first
+input). A1–A4 are driven by a constant, a wave, noise, a step or a drift and sent as the firmware's
+0–255 value; the DHT22 temperature is truncated to tenths in float32, as the STM32 does. The payload
+is byte for byte the firmware's:
+
+```json
+{"timestamp":"2026-12-10T08:15:30Z","env":{"temp":27.5,"hum":61.0},"dig_in":[1,0,0,0,0,0,0,0,0,0,0],"an_in":[128,0,0,0],"q":[1,0,0,0],"seq":29949089}
+```
+
+Delivery follows the firmware too: the ESP32 waits 3 s for `{"ack_seq":N,"status":"ok"}`, the STM32
+waits 20 s, three attempts make a round, then a back-off of 1, 2, 4 … 60 s. The first `seq` after a
+boot comes from the RTC (minutes since 1970) unless `seq.dat` or the queue holds a higher one. A
+periodic message goes every 15 minutes. Pull the LAN cable and RUN stays lit while ERR blinks three
+times after 30 s; plug it back and the queue drains in order. A silent server, a failing DHT22, ADS,
+SD card, RTC, expansion or GSM module, and a lost STM32 link each behave as the firmware handles
+them. **Speed up time ×60** shortens the firmware timers for practice and shows a red badge while it
+is on — the hardware has no such switch.
+
+`config.json` replaces the BLE app: import one from a node, edit it in the form or as raw JSON, and
+export it to load back over BLE. Fields the firmware would correct are corrected here as well, with
+the reason on screen — an unknown `mode` or `priority` becomes `ethernet`, an unknown `type` becomes
+`tcp`, `ws` needs Wi-Fi, GSM needs `addon.type` `gsm` and cannot do `ws`. `transport.ssl` is read
+but never used by the firmware, so the connection stays plain. The sample file uses fictitious
+values only.
+
+A page cannot open TCP or MQTT connections, so [public/iot-node-bridge.mjs](public/iot-node-bridge.mjs)
+does the sending, as the ESP32 would — one file, Node 20+ built-ins only (its MQTT and WebSocket
+clients are small implementations, not packages), listening on `127.0.0.1:8202` and accepting
+requests only from localhost and this site:
+
+```sh
+npm run iot-node-bridge                  # from this repository
+node iot-node-bridge.mjs                 # the file downloaded from /iot-node-bridge.mjs
+node iot-node-bridge.mjs --http-port 8302 --allow-origin https://example.test
+```
+
+| `transport.type` | What the node does                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `tcp`            | Connects, sends `<length>\n<json>`, reads one ACK line. `path` is unused.          |
+| `httppost`       | A raw HTTP/1.1 `POST` to `path` with `Connection: close`; the body is the ACK.      |
+| `mqtt`           | Client id `iot-node-<boxID>`, publishes to `path`, waits on `iot/ack/<boxID>`.     |
+| `ws`             | Wi-Fi only. One text message to `path`; the ACK comes back as text.                |
+
+To practise against the **Server-IoT-Node** practice server (a separate repository: TCP 5001, HTTP
+and WebSocket 5002 at `/wsiot`, MQTT 1883, dashboard at `http://127.0.0.1:5002/`), run it from its
+own folder and press *Use these settings* in the workspace guide. Its MQTT ACK topic defaults to
+`iot/<deviceId>/ack` while the firmware listens on `iot/ack/<boxID>`, so for MQTT start it with:
+
+```sh
+MQTT_ACK_TOPIC_PREFIX='iot/ack/{deviceId}' node index.js
+```
+
+and set `transport.path` to `iot/<boxID>/data`. The node is drawn in
+[src/components/iot-node/](src/components/iot-node/); the firmware model is in
+[src/simulators/iot-node/firmware.ts](src/simulators/iot-node/firmware.ts) and is checked by
+`npm run check` against the exact payload, the rules, the ACK parser and every `config.json` fix.
+
 The PLC is the one device a browser cannot be on its own: an acquisition program *connects to* a
 PLC, and a page can neither accept a TCP connection nor start a program on the visitor's machine. So
 the socket half is [public/mc-plc.mjs](public/mc-plc.mjs) — one file, no dependencies, **served by
@@ -204,6 +268,7 @@ src/
 │   ├── rfid/            RFID handheld + gate reader, master data
 │   ├── nutrunner/       Tightening tool
 │   ├── digital-io/      Remote I/O (Modbus) — socket side: public/remote-io-bridge.mjs
+│   ├── iot-node/        IoT Node firmware model — socket side: public/iot-node-bridge.mjs
 │   ├── plc/             MC Protocol PLC (socket side: public/mc-plc.mjs)
 │   ├── registry.ts      The one place devices are registered
 │   └── engine.check.ts  npm run check
@@ -212,6 +277,7 @@ src/
 │   ├── gate/            The isometric 8-antenna gate and the forklift going through
 │   ├── nutrunner/       The tightening station, the torque curve and the MID 0061 decoder
 │   ├── dio/             The Remote I/O module, its field devices and the Modbus process image
+│   ├── iot-node/        The node, its field, delivery, config.json and the practice-server guide
 │   └── plc/             The Q-series rack, the device monitor and the frame decoder
 ├── pages/               Home, explorer, workspace, docs, about
 ├── lib/                 Hash router, React binding, settings store, i18n

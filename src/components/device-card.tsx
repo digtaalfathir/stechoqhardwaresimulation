@@ -13,6 +13,7 @@ export const REACH: Record<string, Reach> = {
   'rfid-reader': 'sent',
   nutrunner: 'generated',
   'digital-io': 'bridge',
+  'iot-node': 'bridge',
   plc: 'bridge',
 };
 
@@ -45,6 +46,11 @@ export const highlights = (id: string, t: Translate): string[] =>
       t('hl.io.1', 'Modbus TCP remote I/O wired to sensors and actuators'),
       t('hl.io.2', '4, 8 or 16 channels; push buttons act while held'),
       t('hl.io.3', 'Modbus process image and every frame, byte by byte'),
+    ],
+    'iot-node': [
+      t('hl.iot.1', 'Push buttons, rules for Q1–Q4, analog inputs and a DHT22, as the firmware runs them'),
+      t('hl.iot.2', 'Real TCP, HTTP POST, MQTT or WebSocket to your server; queued until the ACK'),
+      t('hl.iot.3', 'config.json imports and exports as on the hardware; inject network and module faults'),
     ],
     plc: [
       t('hl.pl.1', 'Q-series rack with a live device monitor'),

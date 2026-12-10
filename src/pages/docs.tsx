@@ -36,6 +36,7 @@ const TREE = `src/
 │   ├── rfid/            RFID handheld + gate reader
 │   ├── nutrunner/       Tightening tool, Open Protocol telegrams
 │   ├── digital-io/      Remote I/O (Modbus), Modbus ADUs
+│   ├── iot-node/        IoT Node firmware model (rules, telemetry, ACK, config.json)
 │   ├── plc/             MC Protocol PLC (socket side: public/mc-plc.mjs)
 │   └── registry.ts      The one place devices are registered
 ├── components/          Shared workspace, event stream, inspector, device art
@@ -43,6 +44,7 @@ const TREE = `src/
 │   ├── gate/            The 8-antenna portal and the forklift
 │   ├── nutrunner/       The tightening station and its curve
 │   ├── dio/             The Remote I/O and its field devices
+│   ├── iot-node/        The IoT Node box, delivery, config.json and the guide
 │   └── plc/             The Q-series rack and its decoders
 ├── pages/               Home, catalog, workspace, docs, about
 └── lib/                 Hash router, React binding, settings, i18n`;
@@ -117,7 +119,7 @@ export function DocsPage() {
                 <p>
                   {t(
                     'docs.lane.bridge',
-                    'The PLC and the Remote I/O are servers your program connects to, and a page cannot accept a TCP connection. A single file served by this site and started on your machine listens for MC Protocol 3E — or for Modbus TCP and MQTT — and mirrors the device to the page.',
+                    'The PLC and the Remote I/O are servers your program connects to, and the IoT Node is a client that sends to your server — a page can do neither. A single file served by this site and started on your machine listens for MC Protocol 3E, or for Modbus TCP and MQTT, or sends the IoT Node’s messages over TCP, HTTP, MQTT or WebSocket.',
                   )}
                 </p>
               </div>

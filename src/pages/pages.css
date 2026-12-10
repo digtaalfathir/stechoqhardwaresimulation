@@ -303,15 +303,9 @@
 .cards {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
 }
-/* Two wide cards, then three: an editorial grid rather than a spreadsheet. */
+/* Three across on a wide screen: six devices, two even rows. */
 .showcase {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-.showcase > :nth-child(-n + 2) {
-  grid-column: span 3;
-}
-.showcase > :nth-child(n + 3) {
-  grid-column: span 2;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .dcard {
   display: flex;
@@ -1031,9 +1025,6 @@ a.dcard:hover {
 @media (max-width: 1180px) {
   .showcase {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .showcase > :nth-child(n) {
-    grid-column: auto;
   }
   .flow,
   .reasons {

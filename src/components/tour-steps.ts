@@ -99,6 +99,38 @@ export function tourSteps(id: string, name: string, t: Translate): TourStep[] {
       s('.dio-pi', 'io.pi', 'Process image', 'Both Modbus bit tables with their words, and the last frame byte by byte. Click a bit to flip it.'),
       s('.dio-tables', 'io.tables', 'Channels', 'Address, field device, your own comment, state and change count for every channel.'),
     ],
+    'iot-node': [
+      s('.iot-status', 'iot.status', 'Where it sends', 'Box ID, transport and server, and the active network — all from config.json. The bridge chip shows whether messages can leave this computer.'),
+      s(
+        '.iot-stage-box',
+        'iot.node',
+        'The node and its field',
+        'Hold a push button on I1–I4 for at least half a second: the firmware debounces 500 ms. Q1–Q4 cannot be clicked — only the rules in config.json move them.',
+      ),
+      s(
+        '.iot-strip',
+        'iot.strip',
+        'Send now and speed up',
+        'Send now queues a message at once; ×60 makes the 15-minute timer, the ACK waits and the back-off pass faster. Both are practice aids, and a red badge says so.',
+      ),
+      s(
+        '.iot-delivery',
+        'iot.delivery',
+        'Delivery',
+        'Every message keeps its seq and stays queued until the server ACKs it: three attempts, then a back-off of 1, 2, 4 … 60 s.',
+      ),
+      s('.iot-network', 'iot.net', 'Network and LEDs', 'Pull the LAN cable or drop Wi-Fi: RUN stays lit, and after 30 s ERR blinks three times. Plug it back and the queue drains in order.'),
+      s('.iot-faults', 'iot.faults', 'Faults', 'A silent server, a failing DHT22, ADS, SD card or RTC, a lost STM32 link — each behaves as the firmware does.'),
+      s(
+        '.iot-config',
+        'iot.config',
+        'config.json',
+        'This replaces the BLE app. Import the file from a node or export this one: it is the same format. Fields the firmware would fix are fixed here too, with the reason.',
+      ),
+      s('.iot-analog', 'iot.analog', 'Analog and DHT22', 'Drive A1–A4 with a constant, a wave, noise, a step or a drift; an_in is the firmware’s 0–255 value. Set the temperature and humidity.'),
+      s('.iot-log', 'iot.log', 'Send log', 'Each attempt with its seq, transport, send and ACK time, result, and the payload to copy.'),
+      s('.iot-guide', 'iot.guide', 'Practice server', 'Settings and the command for Server-IoT-Node per transport — for MQTT, with the ACK topic the firmware listens on.'),
+    ],
     plc: [
       s(
         '.pl-status',

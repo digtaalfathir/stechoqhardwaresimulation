@@ -213,6 +213,52 @@ const ART: Record<string, (p: Paint) => ReactNode> = {
     </>
   ),
 
+  'iot-node': (p) => (
+    <>
+      <rect x="0" y="182" width="320" height="18" className="art-floor" />
+      <rect x="10" y="104" width="300" height="10" fill={p.metal} />
+      {/* four push buttons on I1-I4, wired to the top terminals */}
+      {[0, 1, 2, 3].map((k) => (
+        <g key={k}>
+          <path d={`M${58 + k * 44} 58 C${58 + k * 44} 74, ${118 + k * 16} 66, ${118 + k * 16} 78`} fill="none" stroke={k === 0 ? '#16a34a' : '#8d97a2'} strokeWidth="2.2" />
+          <rect x={42 + k * 44} y="22" width="32" height="34" rx="4" fill="#c9ced4" stroke="#9aa2aa" />
+          <circle cx={58 + k * 44} cy="39" r="10" fill={k === 0 ? '#16a34a' : '#22a559'} stroke="#0f6b37" />
+          {k === 0 && <circle cx="58" cy="39" r="14" fill="#22c55e" opacity=".35" filter={p.blur} />}
+        </g>
+      ))}
+      {/* the node: ESP32 + STM32 + W5500 behind its window */}
+      <rect x="96" y="80" width="140" height="92" rx="6" fill={p.grey} stroke="#a6adb4" />
+      <rect x="100" y="74" width="132" height="14" rx="2" fill="#2f6e47" />
+      <rect x="100" y="162" width="132" height="14" rx="2" fill="#2f6e47" />
+      <rect x="104" y="100" width="124" height="44" rx="3" fill="#1a2620" stroke="#5f6870" />
+      <rect x="108" y="105" width="46" height="34" rx="2" fill="#1d1f22" />
+      <rect x="126" y="111" width="22" height="22" rx="1" fill="#c9ced3" />
+      <rect x="158" y="108" width="28" height="28" rx="1" fill="#1f3a2a" />
+      <rect x="165" y="115" width="14" height="14" fill="#15181b" />
+      <rect x="190" y="105" width="34" height="34" rx="2" fill="#1b4f8f" />
+      <rect x="208" y="110" width="13" height="22" rx="1" fill="#c4c9ce" />
+      <circle cx="200" cy="93" r="3" fill="#22c55e" className="art-blink" />
+      <circle cx="214" cy="93" r="3" fill="#9aa3ab" />
+      {/* Wi-Fi antenna and the telemetry leaving: JSON up, ACK back */}
+      <rect x="222" y="44" width="4" height="30" rx="2" fill="#3a4048" />
+      {[8, 14, 20].map((r) => (
+        <path key={r} d={`M${224 - r} ${42 - r / 4} a${r} ${r} 0 0 1 ${2 * r} 0`} fill="none" stroke="#2f6fd0" strokeWidth="2" className="art-pulse" />
+      ))}
+      <path d="M236 128 C 262 128, 278 110, 320 110" fill="none" stroke="#2f6fd0" strokeWidth="4" strokeLinecap="round" />
+      <rect x="262" y="76" width="52" height="16" rx="8" fill="#7fe3b6" />
+      <text x="288" y="87.5" textAnchor="middle" fontSize="9" fontWeight="700" fill="#0b2236" fontFamily="monospace">
+        seq ✓
+      </text>
+      {/* Q1: the stack light, set by the rules */}
+      <path d="M118 176 C118 186, 60 186, 60 172" fill="none" stroke="#e08a00" strokeWidth="2.2" />
+      <rect x="51" y="120" width="18" height="16" fill="#5f2a27" />
+      <rect x="51" y="136" width="18" height="16" fill="#5f4b22" />
+      <rect x="51" y="152" width="18" height="16" fill="#22c55e" />
+      <rect x="47" y="150" width="26" height="20" fill="#22c55e" opacity=".45" filter={p.blur} />
+      <rect x="52" y="112" width="16" height="8" rx="4" fill="#3a4048" />
+    </>
+  ),
+
   plc: (p) => (
     <>
       <rect x="0" y="182" width="320" height="18" className="art-floor" />
