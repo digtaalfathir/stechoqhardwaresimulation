@@ -1176,7 +1176,7 @@ async function main() {
     for (let t = 0; t < ms; t += 50) {
       clockMs += 50;
       node.tick(clockMs);
-      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setTimeout(r, 0));
     }
   };
   await run(3000); // boot
