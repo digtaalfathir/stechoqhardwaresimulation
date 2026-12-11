@@ -39,13 +39,12 @@ are needed and deep links survive a hard refresh. There is no backend: the app i
 | RFID Handheld Scanner       | `rfid-handheld` | REST — really sent                               |
 | RFID Reader (fixed gate)    | `rfid-reader`   | REST — really sent                               |
 | Nutrunner / Tightening Tool | `nutrunner`     | Open Protocol — telegrams generated              |
-| Remote I/O (Modbus)         | `digital-io`    | Modbus TCP, MQTT and REST — local bridge          |
 | IoT Node                    | `iot-node`      | TCP, HTTP POST, MQTT, WebSocket — sent via local bridge |
 | Camera (Webcam)             | `camera`        | MJPEG stream and HTTP POST — via local bridge |
 | AMR600                      | `amr`           | PROVISIONAL HTTP + WebSocket API — via local bridge |
 | PLC (MC Protocol)           | `plc`           | MC Protocol 3E — really served, via local bridge |
 
-Everything that speaks REST — both RFID readers, and the I/O block when its transport is REST —
+Everything that speaks REST — both RFID readers —
 **really sends** its payload to the configured endpoint and reports the response: status, message and
 timing. A failure on screen is a real one (rejected, unreachable, or CORS). Sending lives in the base
 `Simulator`, so any device reports its traffic the same way and the send-result panel works for all
@@ -112,8 +111,9 @@ station is in [src/components/nutrunner/](src/components/nutrunner/).
 The **Remote I/O (Modbus)** is a generic remote I/O for practising Modbus — a Modbus TCP coupler on
 a DIN rail with 4, 8 or 16 digital inputs and outputs, the kind of module any SCADA or PLC polls. It
 is **not the IoT Node**: the IoT Node is a client that pushes telemetry to a server and waits for an
-acknowledgement, while this module is a server that waits to be read. The id stays `digital-io` so
-older links keep working.
+acknowledgement, while this module is a server that waits to be read. It is **not listed on the
+site** for now (removed from `registry.ts`, so `#/simulators/digital-io` no longer opens); the engine, its
+check and the bridge stay in the repository, and adding the line back in the registry restores it.
 
 The field is wired to it: start and stop buttons, a proximity sensor, a photo-eye, a limit switch, a
 door switch, a selector and an E-stop on the inputs; a stack light, a solenoid valve, a buzzer, a
@@ -150,9 +150,10 @@ commands from local clients. The module is drawn in [src/components/dio/](src/co
 
 The **IoT Node** is the node from the training kit — an ESP32 + STM32F411 + W5500 box — modelled on
 its firmware rather than on a document. It is a **client**: it measures, gives each message a `seq`,
-queues it like the SD-card log and pushes it to a server until that server sends an ACK. Push buttons
-on I1–I4 (I12–I19 with the input expansion) count only after 500 ms of stable input, so a short tap
-is ignored and a press and a release are two messages. Q1–Q4 cannot be clicked: only the rules in
+queues it like the SD-card log and pushes it to a server until that server sends an ACK. The field
+starts mixed — a push button on I1, then proximity sensors, photo-eyes, limit switches, a door switch,
+a selector and an e-stop up to I11 (I12–I19 with the input expansion), each changeable under Wiring.
+An input counts only after 500 ms of stable level, so a short tap is ignored and a press and a release are two messages. Q1–Q4 cannot be clicked: only the rules in
 `config.json` move them (`"Q1:OR:I1,I2"`; the last rule for an output wins, `NOT` uses its first
 input). A1–A4 are driven by a constant, a wave, noise, a step or a drift and sent as the firmware's
 0–255 value; the DHT22 temperature is truncated to tenths in float32, as the STM32 does. The payload

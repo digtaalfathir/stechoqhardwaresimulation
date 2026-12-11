@@ -50,7 +50,7 @@ export const highlights = (id: string, t: Translate): string[] =>
       t('hl.io.3', 'Modbus process image and every frame, byte by byte'),
     ],
     'iot-node': [
-      t('hl.iot.1', 'Push buttons, rules for Q1–Q4, analog inputs and a DHT22, as the firmware runs them'),
+      t('hl.iot.1', 'Sensors and a push button, rules for Q1–Q4, analog inputs and a DHT22, as the firmware runs them'),
       t('hl.iot.2', 'Real TCP, HTTP POST, MQTT or WebSocket to your server; queued until the ACK'),
       t('hl.iot.3', 'config.json imports and exports as on the hardware; inject network and module faults'),
     ],

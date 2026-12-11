@@ -158,7 +158,7 @@ function Strip({ sim }: { sim: IotNodeSimulator }) {
       <button type="button" className="btn btn-sm" onClick={() => sim.run('power-cycle')}>
         {t('iot.powercycle', 'Power cycle')}
       </button>
-      <small className="muted">{t('iot.hint', 'Hold a push button at least 0.5 s — the firmware debounces 500 ms. Outputs follow the rules only.')}</small>
+      <small className="muted">{t('iot.hint', 'Click a sensor to switch it; hold the push button at least 0.5 s — the firmware debounces 500 ms. Outputs follow the rules only.')}</small>
     </div>
   );
 }
@@ -640,7 +640,7 @@ function SendLog({ sim }: { sim: IotNodeSimulator }) {
         <span className="muted iot-note">{t('iot.log.note', 'Each attempt: seq, transport, when it went, when the ACK came, and the full payload.')}</span>
       </div>
       {log.length === 0 ? (
-        <p className="empty">{t('iot.log.empty', 'Nothing sent yet. Hold a push button, or press Send now.')}</p>
+        <p className="empty">{t('iot.log.empty', 'Nothing sent yet. Switch an input, or press Send now.')}</p>
       ) : (
         <div className="scroll-x">
           <table className="iot-table iot-logtable">

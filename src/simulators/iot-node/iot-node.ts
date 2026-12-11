@@ -239,6 +239,12 @@ const DEVICE_LABEL: Record<FieldDevice, string> = {
 export const fieldDeviceLabel = (d: FieldDevice) => DEVICE_LABEL[d];
 export const FIELD_DEVICES = Object.keys(DEVICE_LABEL) as FieldDevice[];
 
+/** A mixed field out of the box: one push button, the rest sensors and switches. I12–I19 need the input expansion. */
+const DEFAULT_WIRING: FieldDevice[] = [
+  'button', 'prox', 'eye', 'limit', 'switch', 'sel', 'estop', 'prox', 'eye', 'limit', 'switch',
+  'prox', 'eye', 'limit', 'switch', 'prox', 'eye', 'limit', 'switch',
+];
+
 const defaultAnalog = (): AnalogChannel[] => [
   { mode: 'const', base: 1.65, amp: 0.5, period: 20 },
   { mode: 'sine', base: 1.65, amp: 1.2, period: 30 },
@@ -262,7 +268,7 @@ export class IotNodeSimulator extends Simulator<IotState> {
     icon: 'broadcast',
     tagline: 'ESP32 + STM32 + W5500 node that pushes JSON telemetry and waits for the ACK, as its firmware does.',
     description:
-      'The IoT Node from the training kit, behaving like its firmware: push buttons on I1–I4 (I12–I19 with the input expansion), outputs Q1–Q4 driven only by the rules in config.json, four analog inputs and a DHT22. Each measurement gets a seq, is queued like the SD-card log and sent over TCP, HTTP POST, MQTT or WebSocket through a local bridge until the server ACKs it, with the firmware’s retries and back-off. config.json imports and exports exactly as on the hardware, and network loss, a silent server or a failing module can be injected.',
+      'The IoT Node from the training kit, behaving like its firmware: a push button, proximity sensors, photo-eyes, limit switches, a door switch, a selector and an e-stop on I1–I11 (I12–I19 with the input expansion), outputs Q1–Q4 driven only by the rules in config.json, four analog inputs and a DHT22. Each measurement gets a seq, is queued like the SD-card log and sent over TCP, HTTP POST, MQTT or WebSocket through a local bridge until the server ACKs it, with the firmware’s retries and back-off. config.json imports and exports exactly as on the hardware, and network loss, a silent server or a failing module can be injected.',
     protocols: ['TCP', 'HTTP POST', 'MQTT', 'WebSocket'],
   };
 
@@ -309,7 +315,7 @@ export class IotNodeSimulator extends Simulator<IotState> {
     const t = this.clock?.() ?? now();
     return {
       raw: Array(NUM_INPUTS_TOTAL).fill(false),
-      wiring: Array.from({ length: NUM_INPUTS_TOTAL }, (_, i) => (i < 4 ? 'button' : 'none')),
+      wiring: [...DEFAULT_WIRING],
       stableMask: 0,
       lastRawMask: 0,
       lastChangeMs: t,

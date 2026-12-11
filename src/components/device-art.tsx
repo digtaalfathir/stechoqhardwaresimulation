@@ -217,15 +217,24 @@ const ART: Record<string, (p: Paint) => ReactNode> = {
     <>
       <rect x="0" y="182" width="320" height="18" className="art-floor" />
       <rect x="10" y="104" width="300" height="10" fill={p.metal} />
-      {/* four push buttons on I1-I4, wired to the top terminals */}
+      {/* the field on I1-I4: push button, proximity sensor, photo-eye, limit switch */}
       {[0, 1, 2, 3].map((k) => (
-        <g key={k}>
-          <path d={`M${58 + k * 44} 58 C${58 + k * 44} 74, ${118 + k * 16} 66, ${118 + k * 16} 78`} fill="none" stroke={k === 0 ? '#16a34a' : '#8d97a2'} strokeWidth="2.2" />
-          <rect x={42 + k * 44} y="22" width="32" height="34" rx="4" fill="#c9ced4" stroke="#9aa2aa" />
-          <circle cx={58 + k * 44} cy="39" r="10" fill={k === 0 ? '#16a34a' : '#22a559'} stroke="#0f6b37" />
-          {k === 0 && <circle cx="58" cy="39" r="14" fill="#22c55e" opacity=".35" filter={p.blur} />}
-        </g>
+        <path key={k} d={`M${58 + k * 44} 58 C${58 + k * 44} 74, ${118 + k * 16} 66, ${118 + k * 16} 78`} fill="none" stroke={k === 0 ? '#16a34a' : '#8d97a2'} strokeWidth="2.2" />
       ))}
+      <rect x="42" y="22" width="32" height="34" rx="4" fill="#c9ced4" stroke="#9aa2aa" />
+      <circle cx="58" cy="39" r="10" fill="#16a34a" stroke="#0f6b37" />
+      <circle cx="58" cy="39" r="14" fill="#22c55e" opacity=".35" filter={p.blur} />
+      <rect x="94" y="20" width="16" height="32" rx="2" fill="#b9c0c7" stroke="#7d868f" />
+      {[26, 32, 38, 44].map((y) => (
+        <line key={y} x1="94" y1={y} x2="110" y2={y} stroke="#7d868f" strokeWidth="1" />
+      ))}
+      <rect x="96" y="52" width="12" height="5" fill="#e8b21f" />
+      <rect x="134" y="26" width="24" height="28" rx="3" fill="#2f353b" />
+      <circle cx="150" cy="40" r="4" fill="#ef4444" />
+      <line x1="158" y1="40" x2="172" y2="40" stroke="#ef4444" strokeWidth="1.4" strokeDasharray="3 2" />
+      <rect x="180" y="32" width="24" height="24" rx="3" fill="#e8b21f" stroke="#b5860f" />
+      <line x1="192" y1="32" x2="202" y2="18" stroke="#3a4048" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="202" cy="18" r="4" fill="#3a4048" />
       {/* the node: ESP32 + STM32 + W5500 behind its window */}
       <rect x="96" y="80" width="140" height="92" rx="6" fill={p.grey} stroke="#a6adb4" />
       <rect x="100" y="74" width="132" height="14" rx="2" fill="#2f6e47" />

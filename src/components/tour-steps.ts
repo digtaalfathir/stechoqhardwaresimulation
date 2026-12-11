@@ -105,7 +105,7 @@ export function tourSteps(id: string, name: string, t: Translate): TourStep[] {
         '.iot-stage-box',
         'iot.node',
         'The node and its field',
-        'Hold a push button on I1–I4 for at least half a second: the firmware debounces 500 ms. Q1–Q4 cannot be clicked — only the rules in config.json move them.',
+        'Click a sensor on I1–I11 to switch it, or hold the push button on I1; an input counts after half a second stable, as the firmware debounces 500 ms. Q1–Q4 cannot be clicked — only the rules in config.json move them.',
       ),
       s(
         '.iot-strip',

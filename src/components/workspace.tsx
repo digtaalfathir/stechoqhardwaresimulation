@@ -463,7 +463,7 @@ export function CommunicationLog({ events }: { events: SimEvent[] }) {
       <p className="panel-note">
         {t(
           'ws.comm.note',
-          'REST requests are sent to the configured endpoint, MC Protocol frames show real PLC bridge traffic, and Remote I/O records real Modbus TCP and MQTT client traffic through its local bridge. Open Protocol telegrams and raw TCP frames are generated for inspection. Select an event above to read the full frame.',
+          'REST requests are sent to the configured endpoint, and MC Protocol frames show real PLC bridge traffic. Open Protocol telegrams and raw TCP frames are generated for inspection. Select an event above to read the full frame.',
         )}
       </p>
     </section>

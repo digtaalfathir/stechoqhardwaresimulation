@@ -3,7 +3,6 @@ import type { Category, PlannedSimulator } from './core/types';
 import { RfidHandheldSimulator } from './rfid/rfid-handheld';
 import { RfidReaderSimulator } from './rfid/rfid-reader';
 import { NutrunnerSimulator } from './nutrunner/nutrunner';
-import { DigitalIoSimulator } from './digital-io/digital-io';
 import { IotNodeSimulator } from './iot-node/iot-node';
 import { CameraSimulator } from './camera/camera';
 import { AmrSimulator } from './amr/amr';
@@ -16,12 +15,14 @@ export type AnySimulator = Simulator<any>;
  *
  * Instances are module-level singletons so a simulation keeps running while the
  * user browses elsewhere. Adding a device = one class + one line here.
+ *
+ * The Remote I/O (Modbus) in digital-io/ is kept but not listed: the site shows
+ * the IoT Node instead. Its engine check and bridge still run.
  */
 export const simulators: AnySimulator[] = [
   new RfidHandheldSimulator(),
   new RfidReaderSimulator(),
   new NutrunnerSimulator(),
-  new DigitalIoSimulator(),
   new IotNodeSimulator(),
   new CameraSimulator(),
   new AmrSimulator(),

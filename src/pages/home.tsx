@@ -83,7 +83,7 @@ const lanes = (t: Translate): { reach: Reach; title: string; text: string; how: 
   {
     reach: 'bridge',
     title: t('lane.bridge.title', 'Local bridge'),
-    text: t('lane.bridge.text', 'The PLC, the Remote I/O, the IoT Node, the camera and the AMR need sockets a page cannot open, so a small file started on your machine serves — or sends — MC Protocol, Modbus TCP, MQTT, TCP, WebSocket, an MJPEG stream and the robot’s API.'),
+    text: t('lane.bridge.text', 'The PLC, the IoT Node, the camera and the AMR need sockets a page cannot open, so a small file started on your machine serves — or sends — MC Protocol, MQTT, TCP, WebSocket, an MJPEG stream and the robot’s API.'),
     how: t('lane.bridge.how', 'your program → localhost → page'),
   },
   {
@@ -153,7 +153,7 @@ export function HomePage() {
           <div className="section-head">
             <div>
               <p className="eyebrow">{t('home.lab.eyebrow', 'The lab')}</p>
-              <h2>{t('home.explorer.title', 'Eight devices, ready to use')}</h2>
+              <h2>{t('home.explorer.title', 'Seven devices, ready to use')}</h2>
               <p>
                 {t(
                   'home.explorer.sub',

@@ -85,10 +85,10 @@ function offline(sim: RfidHandheldSimulator, fetchMaster: () => Promise<MasterFe
 
 async function main() {
   // --- registry contract ---
-  assert(simulators.length === 8, 'registry exposes the live devices');
+  assert(simulators.length === 7, 'registry exposes the live devices');
   assert(
-    simulators.map((s) => s.meta.id).join(',') === 'rfid-handheld,rfid-reader,nutrunner,digital-io,iot-node,camera,amr,plc',
-    'the live devices are the two readers, the nutrunner, the remote I/O, the IoT Node, the camera, the AMR and the PLC',
+    simulators.map((s) => s.meta.id).join(',') === 'rfid-handheld,rfid-reader,nutrunner,iot-node,camera,amr,plc',
+    'the live devices are the two readers, the nutrunner, the IoT Node, the camera, the AMR and the PLC',
   );
   assert(
     !plannedSimulators.some((p) => p.id === 'digital-io' || p.id === 'plc' || p.id === 'industrial-camera'),

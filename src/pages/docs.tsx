@@ -35,7 +35,7 @@ const TREE = `src/
 │   ├── core/            Simulator base class, shared types, wire builders
 │   ├── rfid/            RFID handheld + gate reader
 │   ├── nutrunner/       Tightening tool, Open Protocol telegrams
-│   ├── digital-io/      Remote I/O (Modbus), Modbus ADUs
+│   ├── digital-io/      Remote I/O (Modbus), not listed on the site
 │   ├── iot-node/        IoT Node firmware model (rules, telemetry, ACK, config.json)
 │   ├── camera/          Camera (Webcam): sidecar, scoring, 2×2, exports
 │   ├── amr/             AMR600: world polling and the PROVISIONAL API adapter (robot: public/amr-bridge.mjs)
@@ -45,7 +45,7 @@ const TREE = `src/
 │   ├── handheld/        The MC3300 and the WMS RFID Suite app
 │   ├── gate/            The 8-antenna portal and the forklift
 │   ├── nutrunner/       The tightening station and its curve
-│   ├── dio/             The Remote I/O and its field devices
+│   ├── dio/             The Remote I/O (not listed) and the field-device art the IoT Node reuses
 │   ├── iot-node/        The IoT Node box, delivery, config.json and the guide
 │   ├── camera/          Frame pump, demo clip, dashboard and the guide
 │   ├── amr/             The floor map, robot controls, missions, mapping and the guide
@@ -114,7 +114,7 @@ export function DocsPage() {
                 <p>
                   {t(
                     'docs.lane.sent',
-                    'Both RFID readers, and the Remote I/O when its transport is REST, post their payload for real to the endpoint you configure and show the response: status, message and timing. A failure there is a real one — refused, unreachable, or blocked by CORS.',
+                    'Both RFID readers post their payload for real to the endpoint you configure and show the response: status, message and timing. A failure there is a real one — refused, unreachable, or blocked by CORS.',
                   )}
                 </p>
               </div>
@@ -123,7 +123,7 @@ export function DocsPage() {
                 <p>
                   {t(
                     'docs.lane.bridge',
-                    'The PLC and the Remote I/O are servers your program connects to, and the IoT Node is a client that sends to your server — a page can do neither. A single file served by this site and started on your machine listens for MC Protocol 3E, or for Modbus TCP and MQTT, or sends the IoT Node’s messages over TCP, HTTP, MQTT or WebSocket. The camera’s bridge serves the workspace’s video as an MJPEG stream and collects your program’s results; the AMR’s bridge runs the robot itself and answers its provisional API.',
+                    'The PLC is a server your program connects to, and the IoT Node is a client that sends to your server — a page can do neither. A single file served by this site and started on your machine listens for MC Protocol 3E, or sends the IoT Node’s messages over TCP, HTTP, MQTT or WebSocket. The camera’s bridge serves the workspace’s video as an MJPEG stream and collects your program’s results; the AMR’s bridge runs the robot itself and answers its provisional API.',
                   )}
                 </p>
               </div>
@@ -132,7 +132,7 @@ export function DocsPage() {
                 <p>
                   {t(
                     'docs.lane.generated',
-                    'The nutrunner’s Open Protocol telegrams and raw TCP frames are generated for inspection. The Remote I/O instead uses a local bridge that accepts real Modbus TCP and MQTT clients.',
+                    'The nutrunner’s Open Protocol telegrams and raw TCP frames are generated for inspection.',
                   )}
                 </p>
               </div>

@@ -10,7 +10,7 @@ const NODES: { id: string; x: number; y: number; from: [number, number]; to: [nu
   { id: 'rfid-handheld', x: 20, y: 18, from: [196, 84], to: [292, 168], proto: 'REST', packet: 'POST scan' },
   { id: 'nutrunner', x: 564, y: 18, from: [564, 84], to: [468, 168], proto: 'Open Protocol', packet: 'MID 0061' },
   { id: 'rfid-reader', x: 20, y: 300, from: [196, 364], to: [292, 236], proto: 'REST', packet: 'POST ×18' },
-  { id: 'digital-io', x: 564, y: 300, from: [564, 364], to: [468, 236], proto: 'Modbus TCP', packet: 'FC02' },
+  { id: 'iot-node', x: 564, y: 300, from: [564, 364], to: [468, 236], proto: 'MQTT', packet: 'seq + ACK' },
   { id: 'plc', x: 292, y: 330, from: [380, 330], to: [380, 268], proto: 'MC 3E', packet: '0401 D11', reverse: true },
 ];
 
@@ -18,7 +18,7 @@ const SHORT: Record<string, string> = {
   'rfid-handheld': 'RFID Handheld',
   'rfid-reader': 'RFID Gate',
   nutrunner: 'Nutrunner',
-  'digital-io': 'Remote I/O',
+  'iot-node': 'IoT Node',
   plc: 'PLC · MC Protocol',
 };
 
@@ -79,7 +79,7 @@ export function LabDiagram() {
         {[
           ['201', 'POST /api/rfid/scan'],
           ['OK ', 'MID 0061 · 42.5 Nm'],
-          ['ON ', 'DI03 proximity'],
+          ['ACK', 'seq 4821 · I2 prox ON'],
           ['READ', 'D11 = 3 · D260 = 128'],
           ['201', 'POST /api/gate · 6 tags'],
         ].map(([a, b], k) => (
