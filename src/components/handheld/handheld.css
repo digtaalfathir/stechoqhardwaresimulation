@@ -220,12 +220,24 @@
   display: grid;
   gap: 8px;
 }
+/* The EPC list takes the width; its buttons stand to the right of it. */
 .hh-add {
   display: grid;
-  gap: 3px;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+}
+.hh-add-side {
+  grid-row: 1;
+  grid-column: 2;
+  display: grid;
+  align-content: start;
+  gap: 6px;
 }
 .hh-add textarea {
-  height: 50px;
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+  height: 92px;
   resize: none;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
@@ -240,6 +252,7 @@
   border-color: var(--error);
 }
 .hh-count {
+  grid-column: 1 / -1;
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -254,10 +267,6 @@
 }
 .hh-count .bad {
   color: var(--error);
-}
-.hh-tray-row {
-  display: flex;
-  gap: 6px;
 }
 .hh-hint {
   font-size: 12px;

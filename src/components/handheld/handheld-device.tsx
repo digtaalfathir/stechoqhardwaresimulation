@@ -367,7 +367,7 @@ function Bench({ sim, scale }: { sim: RfidHandheldSimulator; scale: number }) {
           );
         })}
       </div>
-      <div className="hh-tray" style={{ bottom: 12, width: BENCH.width }}>
+      <div className="hh-tray" style={{ bottom: 12, width: st.benchWidth }}>
         <div className="hh-add">
           <textarea
             className={`mono-input${error ? ' bad' : ''}`}
@@ -401,27 +401,27 @@ function Bench({ sim, scale }: { sim: RfidHandheldSimulator; scale: number }) {
               </>
             )}
           </div>
-        </div>
-        <div className="hh-tray-row">
-          {draft !== null ? (
-            <>
-              <button type="button" className="btn btn-sm btn-primary" onClick={apply} title="Ctrl+Enter">
-                {t('hh.apply', 'Apply')}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={cancel} title="Esc">
-                {t('hh.cancel', 'Cancel')}
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="btn btn-sm" onClick={() => [0, 1, 2, 3, 4].forEach(() => sim.addBenchTag())}>
-                {t('hh.random', 'Random ×5')}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => sim.clearBench()} disabled={!st.bench.length}>
-                {t('hh.clear', 'Clear bench')}
-              </button>
-            </>
-          )}
+          <div className="hh-add-side">
+            {draft !== null ? (
+              <>
+                <button type="button" className="btn btn-sm btn-primary" onClick={apply} title="Ctrl+Enter">
+                  {t('hh.apply', 'Apply')}
+                </button>
+                <button type="button" className="btn btn-sm" onClick={cancel} title="Esc">
+                  {t('hh.cancel', 'Cancel')}
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="btn btn-sm" onClick={() => [0, 1, 2, 3, 4].forEach(() => sim.addBenchTag())}>
+                  {t('hh.random', 'Random ×5')}
+                </button>
+                <button type="button" className="btn btn-sm" onClick={() => sim.clearBench()} disabled={!st.bench.length}>
+                  {t('hh.clear', 'Clear bench')}
+                </button>
+              </>
+            )}
+          </div>
         </div>
         <p className="hh-hint">
           {t('hh.hint', 'Hold the yellow key or')} <kbd>Space</kbd> {t('hh.hint.b', 'to scan; release to send. Drag tags in and out of range.')}
