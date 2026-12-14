@@ -221,23 +221,39 @@
   gap: 8px;
 }
 .hh-add {
-  display: flex;
-  gap: 6px;
+  display: grid;
+  gap: 3px;
 }
-.hh-add input {
-  flex: 1;
-  min-width: 0;
-  height: 30px;
+.hh-add textarea {
+  height: 50px;
+  resize: none;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  padding: 0 8px;
+  padding: 4px 8px;
+  line-height: 1.35;
   font-family: var(--mono);
   font-size: 12px;
   background: var(--panel);
   color: var(--ink);
 }
-.hh-add input.bad {
+.hh-add textarea.bad {
   border-color: var(--error);
+}
+.hh-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+.hh-count b {
+  color: var(--ink);
+}
+.hh-count em {
+  font-style: normal;
+}
+.hh-count .bad {
+  color: var(--error);
 }
 .hh-tray-row {
   display: flex;

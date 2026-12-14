@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AIM, ANTENNA, BEAM, BENCH, quality, type RfidHandheldSimulator } from '../../simulators/rfid/rfid-handheld';
+import { AIM, ANTENNA, BEAM, BENCH, quality, type RfidHandheldSimulator, isEpc } from '../../simulators/rfid/rfid-handheld';
 import type { SimEvent } from '../../simulators/core/types';
 import { useSimulator } from '../../lib/use-simulator';
 import { useT } from '../../lib/i18n';
@@ -295,6 +295,11 @@ function Bench({ sim, scale }: { sim: RfidHandheldSimulator; scale: number }) {
   const drag = useRef<{ epc: string; dx: number; dy: number } | null>(null);
   const read = new Map(st.session.map((r) => [r.epc, r]));
 
+  // What the box holds right now: distinct EPCs, and how many of them cannot go on the bench.
+  const typed = [...new Set(epc.split(/[\s,;]+/).filter(Boolean).map((l) => l.toUpperCase()))];
+  const invalid = typed.filter((l) => !isEpc(l)).length;
+  const onBench = typed.filter((l) => st.bench.some((b) => b.epc === l)).length;
+
   const add = () => {
     const lines = epc.split(/[\s,;]+/).filter(Boolean);
     if (!lines.length) return;
@@ -356,22 +361,34 @@ function Bench({ sim, scale }: { sim: RfidHandheldSimulator; scale: number }) {
       </div>
       <div className="hh-tray" style={{ bottom: 12, width: BENCH.width }}>
         <div className="hh-add">
-          <input
+          <textarea
             className={`mono-input${error ? ' bad' : ''}`}
-            placeholder={t('hh.epc', 'EPC — paste one or more')}
+            placeholder={t('hh.epc', 'EPC — one per line, or paste many')}
+            aria-label={t('hh.epc', 'EPC — one per line, or paste many')}
             value={epc}
             spellCheck={false}
             onChange={(e) => {
               setEpc(e.target.value);
               setError(false);
             }}
-            onKeyDown={(e) => e.key === 'Enter' && add()}
+            onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && add()}
           />
-          <button type="button" className="btn btn-sm btn-primary" onClick={add} disabled={!epc.trim()}>
-            {t('hh.add', 'Add')}
-          </button>
+          <div className="hh-count" aria-live="polite">
+            <span>
+              <b>{typed.length}</b> {t('hh.count.typed', 'EPC typed')}
+              {invalid > 0 && <em className="bad"> · {invalid} {t('hh.count.invalid', 'not valid')}</em>}
+              {onBench > 0 && <em> · {onBench} {t('hh.count.dup', 'already on the bench')}</em>}
+            </span>
+            <span>
+              {t('hh.count.bench', 'On the bench')}: <b>{st.bench.length}</b>
+            </span>
+          </div>
         </div>
         <div className="hh-tray-row">
+          <button type="button" className="btn btn-sm btn-primary" onClick={add} disabled={!epc.trim()} title="Ctrl+Enter">
+            {t('hh.add', 'Add')}
+            {typed.length - invalid - onBench > 0 && ` ${typed.length - invalid - onBench}`}
+          </button>
           <button type="button" className="btn btn-sm" onClick={() => [0, 1, 2, 3, 4].forEach(() => sim.addBenchTag())}>
             {t('hh.random', 'Random ×5')}
           </button>

@@ -234,6 +234,9 @@ const DEFAULT_BENCH: BenchTag[] = [
  * tags on screen until they are sent or deliberately thrown away. Replacement
  * mode stops at the first tag and asks which tag it replaces.
  */
+/** What the bench accepts as an EPC: 4 to 64 hex digits, any case. */
+export const isEpc = (epc: string) => /^[0-9A-F]{4,64}$/i.test(epc.trim());
+
 export class RfidHandheldSimulator extends TagReader<HandheldState> {
   readonly meta: SimulatorMeta = {
     id: 'rfid-handheld',
@@ -552,7 +555,7 @@ export class RfidHandheldSimulator extends TagReader<HandheldState> {
   /** Adds a tag; without a position it lands somewhere inside the range. */
   addBenchTag(epc: string = randomEpc(), at?: { x: number; y: number }): string | null {
     const id = epc.trim().toUpperCase();
-    if (!/^[0-9A-F]{4,64}$/.test(id)) return null;
+    if (!isEpc(id)) return null;
     if (this.state.bench.some((t) => t.epc === id)) return null;
     let pos = at;
     if (!pos) {
