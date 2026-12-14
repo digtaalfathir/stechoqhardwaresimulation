@@ -585,6 +585,18 @@ export class RfidHandheldSimulator extends TagReader<HandheldState> {
     this.setState({ bench: [] });
   }
 
+  /**
+   * The bench written as a list: tags still listed stay where they lie, new ones
+   * are placed in range, the rest are taken off. Returns what is not an EPC.
+   */
+  setBenchList(epcs: string[]): string[] {
+    const want = [...new Set(epcs.map((e) => e.trim().toUpperCase()).filter(Boolean))];
+    const keep = new Set(want.filter(isEpc));
+    this.setState({ bench: this.state.bench.filter((t) => keep.has(t.epc)) });
+    for (const e of keep) if (!this.state.bench.some((t) => t.epc === e)) this.addBenchTag(e);
+    return want.filter((e) => !isEpc(e));
+  }
+
   // --- scanning -----------------------------------------------------------------
 
   /** Unsent tags are never dropped silently: they wait for Kirim Ulang or a decision. */

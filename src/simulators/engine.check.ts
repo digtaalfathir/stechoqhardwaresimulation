@@ -192,6 +192,14 @@ async function main() {
   rfid.addBenchTag('CCCC', far);
   assert(rfid.addBenchTag('AAAA') === null, 'the same tag cannot lie on the bench twice');
   assert(rfid.addBenchTag('not hex!') === null, 'an EPC must be hex');
+  const listed = rfid.setBenchList(['bbbb', 'AAAA', 'DDDD', 'dddd', 'xyz!']);
+  assert(
+    listed.join() === 'XYZ!' && rfid.state.bench.map((t) => t.epc).join() === 'AAAA,BBBB,DDDD',
+    `the bench list keeps, adds and drops tags (${rfid.state.bench.map((t) => t.epc)}; bad ${listed})`,
+  );
+  assert(rfid.state.bench.find((t) => t.epc === 'BBBB')!.x === Math.round(mid.x), 'a tag still listed stays where it lies');
+  rfid.setBenchList(['AAAA', 'BBBB']);
+  rfid.addBenchTag('CCCC', far);
   const tagAt = (epc: string) => rfid.state.bench.find((t) => t.epc === epc)!;
   assert(rfid.inRange(tagAt('AAAA')) && rfid.inRange(tagAt('BBBB')), 'near and mid tags are within range');
   assert(!rfid.inRange(tagAt('CCCC')), 'a far tag is out of range');

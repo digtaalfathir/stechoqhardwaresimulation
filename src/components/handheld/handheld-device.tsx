@@ -290,22 +290,30 @@ function Bench({ sim, scale }: { sim: RfidHandheldSimulator; scale: number }) {
   // While Power is being dragged in Pengaturan the bench already shows its reach.
   const power = st.powerPreview ?? sim.num('power');
   const range = sim.range(power);
-  const [epc, setEpc] = useState('');
+  // The box lists the bench, one EPC per line; typing makes it a draft until applied.
+  const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const drag = useRef<{ epc: string; dx: number; dy: number } | null>(null);
   const read = new Map(st.session.map((r) => [r.epc, r]));
 
-  // What the box holds right now: distinct EPCs, and how many of them cannot go on the bench.
-  const typed = [...new Set(epc.split(/[\s,;]+/).filter(Boolean).map((l) => l.toUpperCase()))];
-  const invalid = typed.filter((l) => !isEpc(l)).length;
-  const onBench = typed.filter((l) => st.bench.some((b) => b.epc === l)).length;
+  const onBench = new Set(st.bench.map((b) => b.epc));
+  const text = draft ?? st.bench.map((b) => b.epc).join('\n');
+  const typed = [...new Set(text.split(/[\s,;]+/).filter(Boolean).map((l) => l.toUpperCase()))];
+  const valid = typed.filter(isEpc);
+  const invalid = typed.length - valid.length;
+  const added = valid.filter((e) => !onBench.has(e)).length;
+  const removed = [...onBench].filter((e) => !valid.includes(e)).length;
 
-  const add = () => {
-    const lines = epc.split(/[\s,;]+/).filter(Boolean);
-    if (!lines.length) return;
-    const bad = lines.filter((l) => !sim.addBenchTag(l));
+  const apply = () => {
+    if (draft === null) return;
+    const bad = sim.setBenchList(typed);
     setError(bad.length > 0);
-    setEpc(bad.join('\n'));
+    // What could not go on the bench stays in the box, after the tags that did.
+    setDraft(bad.length ? [...sim.state.bench.map((b) => b.epc), ...bad].join('\n') : null);
+  };
+  const cancel = () => {
+    setDraft(null);
+    setError(false);
   };
 
   return (
@@ -364,37 +372,56 @@ function Bench({ sim, scale }: { sim: RfidHandheldSimulator; scale: number }) {
           <textarea
             className={`mono-input${error ? ' bad' : ''}`}
             placeholder={t('hh.epc', 'EPC — one per line, or paste many')}
-            aria-label={t('hh.epc', 'EPC — one per line, or paste many')}
-            value={epc}
+            aria-label={t('hh.epc.label', 'EPCs on the bench, one per line')}
+            value={text}
             spellCheck={false}
             onChange={(e) => {
-              setEpc(e.target.value);
+              setDraft(e.target.value);
               setError(false);
             }}
-            onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && add()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) apply();
+              if (e.key === 'Escape') cancel();
+            }}
           />
           <div className="hh-count" aria-live="polite">
-            <span>
-              <b>{typed.length}</b> {t('hh.count.typed', 'EPC typed')}
-              {invalid > 0 && <em className="bad"> · {invalid} {t('hh.count.invalid', 'not valid')}</em>}
-              {onBench > 0 && <em> · {onBench} {t('hh.count.dup', 'already on the bench')}</em>}
-            </span>
-            <span>
-              {t('hh.count.bench', 'On the bench')}: <b>{st.bench.length}</b>
-            </span>
+            {draft === null ? (
+              <span>
+                <b>{st.bench.length}</b> {t('hh.count.tags', 'tags on the bench')}
+              </span>
+            ) : (
+              <>
+                <span>
+                  <b>{valid.length}</b> {t('hh.count.typed', 'EPC in the list')}
+                  {invalid > 0 && <em className="bad"> · {invalid} {t('hh.count.invalid', 'not valid')}</em>}
+                </span>
+                <span>
+                  +{added} / −{removed} · {t('hh.count.pending', 'not applied yet')}
+                </span>
+              </>
+            )}
           </div>
         </div>
         <div className="hh-tray-row">
-          <button type="button" className="btn btn-sm btn-primary" onClick={add} disabled={!epc.trim()} title="Ctrl+Enter">
-            {t('hh.add', 'Add')}
-            {typed.length - invalid - onBench > 0 && ` ${typed.length - invalid - onBench}`}
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => [0, 1, 2, 3, 4].forEach(() => sim.addBenchTag())}>
-            {t('hh.random', 'Random ×5')}
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => sim.clearBench()} disabled={!st.bench.length}>
-            {t('hh.clear', 'Clear bench')}
-          </button>
+          {draft !== null ? (
+            <>
+              <button type="button" className="btn btn-sm btn-primary" onClick={apply} title="Ctrl+Enter">
+                {t('hh.apply', 'Apply')}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={cancel} title="Esc">
+                {t('hh.cancel', 'Cancel')}
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn btn-sm" onClick={() => [0, 1, 2, 3, 4].forEach(() => sim.addBenchTag())}>
+                {t('hh.random', 'Random ×5')}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => sim.clearBench()} disabled={!st.bench.length}>
+                {t('hh.clear', 'Clear bench')}
+              </button>
+            </>
+          )}
         </div>
         <p className="hh-hint">
           {t('hh.hint', 'Hold the yellow key or')} <kbd>Space</kbd> {t('hh.hint.b', 'to scan; release to send. Drag tags in and out of range.')}
